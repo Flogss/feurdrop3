@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var confirmeFusion = false
     @State private var confirmeToutDeconnecter = false
     @State private var adresse = ""
+    @State private var nouvelID = ""
     @AppStorage(ParcelWatch.newParcelsKey) private var notifColis = true
     @AppStorage(ParcelWatch.tourKey) private var notifTournee = true
     #if os(iOS)
@@ -31,6 +32,7 @@ struct SettingsView: View {
             impressionAuto
             dettes
             expediteurs
+            accesBot
             fusion
             serveur
         }
@@ -43,6 +45,7 @@ struct SettingsView: View {
         .task { await model.refresh() }
         .task { await model.chargeImpression() }
         .task { await app.chargeSession() }
+        .task { await model.chargeAccesBot() }
         .refreshable { await model.refresh() }
         .sensoryFeedback(.success, trigger: model.celebration)
         .onAppear { adresse = app.serverURL.absoluteString }
@@ -291,6 +294,53 @@ struct SettingsView: View {
         } footer: {
             Text("La même personne qui a recréé un compte : tout passe sur le second.")
         }
+    }
+
+    /// Qui peut se servir du bot en plus des membres du groupe : quelqu'un qui
+    /// ecrit au bot sans acces apparait dans les demandes, un appui l'autorise.
+    private var accesBot: some View {
+        Section {
+            ForEach(model.accesBot.demandes) { p in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(p.nom)
+                        Text("A écrit au bot · \(p.id)").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Autoriser", systemImage: "person.badge.plus") {
+                        Task { await model.autoriseBot(id: p.id) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+            ForEach(model.accesBot.autorises) { p in
+                HStack {
+                    Label(p.nom, systemImage: "person.fill.checkmark")
+                    Spacer()
+                    Button("Retirer", role: .destructive) {
+                        Task { await model.retireBot(p) }
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            HStack {
+                TextField("Identifiant Telegram", text: $nouvelID)
+                    .clavier(.nombre)
+                    .onSubmit(ajouteID)
+                Button("Ajouter", systemImage: "plus", action: ajouteID)
+                    .disabled(nouvelID.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        } header: {
+            Text("Accès au bot")
+        } footer: {
+            Text("Quelqu'un qui écrit au bot sans accès apparaît ici : un appui sur Autoriser suffit. Le bot lui donne aussi son identifiant.")
+        }
+    }
+
+    private func ajouteID() {
+        let id = nouvelID
+        nouvelID = ""
+        Task { await model.autoriseBot(id: id) }
     }
 
     /// Cette session (72 h au plus), et la deconnexion.

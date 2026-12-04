@@ -1,6 +1,7 @@
 // Configuration du bot : le groupe de travail, ses topics, et qui a le
 // droit de se servir du bot (voir acces.js). Le jeton, lui, reste dans bot.js.
 const { creeControleAcces, listeDepuisEnvironnement } = require("./acces");
+const { estAutoriseBot } = require("./accesBot");
 
 const DEBOUNCE_MS = Number(process.env.BATCH_DEBOUNCE_MS || 3000);
 
@@ -16,6 +17,7 @@ const acces = creeControleAcces({
   utilisateurs: listeAcces.utilisateurs,
   // TELEGRAM_GROUP_MEMBERS=0 : en prive, seule la liste blanche compte
   membresDuGroupe: process.env.TELEGRAM_GROUP_MEMBERS !== "0",
+  ajoutes: estAutoriseBot,
 });
 const AUTO_LIT_TOPIC_IDS = [4];
 const AUTO_NORMAL_TOPIC_IDS = [2];

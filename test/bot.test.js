@@ -79,6 +79,42 @@ test("en prive, un PDF legende « MET ylui » part dans special", async () => {
   assert.equal(colis().type, "special");
 });
 
+test("acces depuis l'app : un refuse apparait dans les demandes, un appui l'autorise", async () => {
+  const { lisAccesBot, autoriseBot, retireBot } = require("../src/bot/accesBot");
+  faux.livre(fichierPrive(334));
+  assert.ok(await faux.attends(() => lisAccesBot().demandes.some((d) => d.id === "334")), "demande notee");
+  assert.equal(arriveesDe(334), 0);
+
+  autoriseBot("334");
+  assert.deepEqual(lisAccesBot().autorises.map((p) => [p.id, p.nom]), [["334", "U334"]]);
+  assert.ok(!lisAccesBot().demandes.some((d) => d.id === "334"), "plus dans les demandes");
+  faux.livre(fichierPrive(334));
+  assert.ok(await faux.attends(() => arriveesDe(334) === 1), "fichier accepte apres l'ajout");
+
+  retireBot("334");
+  assert.equal(lisAccesBot().autorises.length, 0);
+  assert.throws(() => autoriseBot("abc"), /invalide/);
+});
+
+test("un PDF « label_<uuid>_… » : un code de locker par page dans special, aucun colis", async () => {
+  const { PDFDocument } = require("pdf-lib");
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 3; i += 1) doc.addPage([200 + i, 300]);
+  faux.fichier("CODES3", await doc.save());
+  const colisAvant = db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n;
+  const envoi = fichierPrive(ADMIN);
+  envoi.message.document.file_id = "CODES3";
+  envoi.message.document.file_name = "label_2db2d19f-f169-45bf-8cf7-2539e4ad936a_1795908847_1.pdf";
+  faux.livre(envoi);
+  const codes = () => db.db.prepare("SELECT * FROM paires_special WHERE code_file_id IS NOT NULL ORDER BY id").all();
+  assert.ok(await faux.attends(() => codes().length === 3, 8000), "3 codes");
+  assert.ok(codes().every((p) => p.code_file_kind === "pdf" && p.code_chat_id === GROUPE && p.code_message_id));
+  assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n, colisAvant, "pas de colis : rien a imprimer");
+  const pages = faux.appelsDe("sendDocument").filter((a) => /_page\d\.pdf$/.test(a.params._fichiers?.document?.nom || ""));
+  assert.deepEqual(pages.map((a) => a.params._fichiers.document.nom.slice(-9)), ["page1.pdf", "page2.pdf", "page3.pdf"]);
+  assert.ok(pages.every((a) => Number(a.params.message_thread_id) === 5), "topic special");
+});
+
 test("le groupe de travail fonctionne comme avant, sans verification", async () => {
   const avant = faux.appelsDe("getChatMember").length;
   faux.livre({

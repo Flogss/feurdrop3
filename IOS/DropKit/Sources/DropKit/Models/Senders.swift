@@ -81,3 +81,16 @@ public struct MergeResult: Codable, Sendable, Equatable {
 public struct PayResult: Codable, Sendable, Equatable {
     public var count: Int
 }
+
+/// `GET /api/acces-bot` : les personnes ajoutees au bot depuis l'app, et
+/// celles qui lui ont ecrit sans acces (un appui les autorise).
+public struct AccesBot: Codable, Sendable, Equatable {
+    public struct Personne: Codable, Sendable, Equatable, Identifiable, Hashable {
+        public var id: String
+        public var nom: String
+        public var le: String?
+    }
+    public var autorises: [Personne] = []
+    public var demandes: [Personne] = []
+    public init() {}
+}

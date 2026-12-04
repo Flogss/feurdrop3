@@ -54,6 +54,8 @@ function creeControleAcces({
   groupeId,
   utilisateurs = [],
   membresDuGroupe = true,
+  // personnes ajoutees depuis l'app (bot/accesBot.js) : equipe, pas admin
+  ajoutes = () => false,
   maintenant = () => Date.now(),
 } = {}) {
   const liste = new Set(utilisateurs.map(String));
@@ -76,7 +78,7 @@ function creeControleAcces({
   function verdictImmediat(entree, { niveau = "equipe" } = {}) {
     const { userId, chat } = acteurs(entree);
     if (niveau === "admin") return estAdmin(userId);
-    if (estAdmin(userId)) return true;
+    if (estAdmin(userId) || ajoutes(userId)) return true;
     if (chat?.id === groupeId) return true;
     if (chat?.type !== "private" || userId == null) return false;
     if (!membresDuGroupe) return false;

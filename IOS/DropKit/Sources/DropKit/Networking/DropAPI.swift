@@ -504,6 +504,19 @@ public struct DropAPI: Sendable {
         try await client.send(.get, "/api/senders")
     }
 
+    public func accesBot() async throws -> AccesBot {
+        try await client.send(.get, "/api/acces-bot")
+    }
+
+    public func autoriseBot(id: String, nom: String? = nil) async throws -> AccesBot {
+        struct Corps: Encodable, Sendable { let id: String; let nom: String? }
+        return try await client.send(.post, "/api/acces-bot", body: Corps(id: id, nom: nom))
+    }
+
+    public func retireBot(id: String) async throws -> AccesBot {
+        try await client.send(.delete, "/api/acces-bot/\(id)")
+    }
+
     public func addSender(name: String, price: Double, litPrice: Double, bjPrice: Double) async throws -> Sender {
         struct Corps: Encodable, Sendable { let name: String; let price: Double; let litPrice: Double; let bjPrice: Double }
         return try await client.send(.post, "/api/senders", body: Corps(name: name, price: price, litPrice: litPrice, bjPrice: bjPrice))

@@ -69,6 +69,7 @@ const {
 } = require("../db");
 const { getPublicKey, sendToAll, countSubscriptions, notifyTourStart, notifyTourEnd, euro } = require("../push");
 const { refreshGroupStats } = require("../bot");
+const { lisAccesBot, autoriseBot, retireBot } = require("../bot/accesBot");
 const { creePortail, retirePortail, infoPortail } = require("../portail");
 const { aujourdhuiParis } = require("../dates");
 
@@ -364,6 +365,19 @@ router.post("/print/auto", (req, res) => {
   const enabled = req.body.enabled === undefined ? isAutoPrintEnabled() : setAutoPrintEnabled(Boolean(req.body.enabled));
   res.json({ ok: true, ...etatImpressionAuto(enabled) });
 });
+
+// --- Acces au bot -----------------------------------------------------------
+// Les personnes ajoutees depuis les parametres, et celles qui ont ecrit au bot
+// sans acces (un appui les autorise). Voir bot/accesBot.js.
+router.get("/acces-bot", (req, res) => res.json(lisAccesBot()));
+router.post("/acces-bot", (req, res) => {
+  try {
+    res.json(autoriseBot(req.body?.id, req.body?.nom));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+router.delete("/acces-bot/:id", (req, res) => res.json(retireBot(req.params.id)));
 
 router.get("/colis", (req, res) => {
   const status = req.query.status === "dropped" ? "dropped" : "pending";

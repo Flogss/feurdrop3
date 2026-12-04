@@ -18,6 +18,8 @@ final class SettingsModel {
     /// l'etat detaille de l'impression auto (agent, taches, filtres)
     private(set) var impression: ImpressionAuto?
     private(set) var impressionErreur: String?
+    /// qui peut se servir du bot, en plus du groupe
+    private(set) var accesBot = AccesBot()
 
     init(app: AppModel) {
         self.app = app
@@ -46,6 +48,25 @@ final class SettingsModel {
         }
         notificationStatus = await NotificationService.status()
         await app.dashboard.refresh()
+    }
+
+    // MARK: Acces au bot
+
+    func chargeAccesBot() async {
+        if let a = await app.perform({ try await app.api.accesBot() }) { accesBot = a }
+    }
+
+    func autoriseBot(id: String, nom: String? = nil) async {
+        let id = id.trimmingCharacters(in: .whitespaces)
+        guard let a = await app.perform({ try await app.api.autoriseBot(id: id, nom: nom) }) else { return }
+        withAnimation(Theme.spring) { accesBot = a }
+        app.toasts.show("Accès au bot donné")
+    }
+
+    func retireBot(_ p: AccesBot.Personne) async {
+        guard let a = await app.perform({ try await app.api.retireBot(id: p.id) }) else { return }
+        withAnimation(Theme.spring) { accesBot = a }
+        app.toasts.show("Accès retiré à \(p.nom)", style: .info)
     }
 
     // MARK: Notifications

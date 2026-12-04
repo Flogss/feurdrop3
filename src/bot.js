@@ -70,6 +70,7 @@ const {
 } = require("./specials");
 const { notifyNewColis } = require("./push");
 const { classifyFile } = require("./classify");
+const { noteDemande } = require("./bot/accesBot");
 const { acteurs } = require("./bot/acces");
 const {
   DEBOUNCE_MS,
@@ -169,6 +170,7 @@ function refuseAcces(bot, entree, { niveau = "equipe" } = {}) {
       .catch(() => {});
     return;
   }
+  if (chat?.type === "private" && niveau !== "admin") noteDemande(entree?.from);
   const dernier = refusSignales.get(String(userId)) || 0;
   if (Date.now() - dernier < REFUS_INTERVALLE_MS) return;
   refusSignales.set(String(userId), Date.now());
@@ -179,7 +181,7 @@ function refuseAcces(bot, entree, { niveau = "equipe" } = {}) {
   const texte =
     niveau === "admin"
       ? "🔒 Cette commande est réservée aux administrateurs du bot (TELEGRAM_ALLOWED_USERS)."
-      : `🔒 Ce bot est réservé à l'équipe.\nTon identifiant Telegram : ${userId ?? "inconnu"} -- envoie-le à l'administrateur pour être ajouté.`;
+      : `🔒 Ce bot est réservé à l'équipe.\nTon identifiant Telegram : ${userId ?? "inconnu"} -- l'administrateur peut t'ajouter dans les paramètres de l'app (Accès au bot).`;
   bot.sendMessage(chat.id, texte, entree?.message_thread_id ? { message_thread_id: entree.message_thread_id } : {}).catch(() => {});
 }
 
@@ -303,7 +305,7 @@ function startBot() {
       replyEphemeral(
         bot,
         msg,
-        "Envoie-moi tes fichiers ici : je les classe et je les republie moi-meme dans le bon topic (normaux, LIT, boite jaune, special), sans toucher au fichier ni a sa legende. Une legende \"met lui\" ou \"met lui dedans\" (majuscules et fautes comprises) l'envoie dans special ; sinon, /special a la main.\n\nTu peux aussi poster directement dans un topic : je republie le fichier a l'identique dans ce meme topic, avec ses boutons, et j'efface le tien.\n\nDans special, chaque colis va avec le code qui ouvre son locker. Le code est hors suivi comme apres /clear, mais numerote avec son colis (meme numero sous les deux, dans l'ordre d'envoi, par client). La legende tranche entre code et colis (\"t'ouvres le locker avec ca\" / \"tu mets lui dedans\"), sinon image = code et PDF = colis.\n/special image 3 en reponse : ce fichier (image ou PDF) ouvre le locker du #3\n/special pdf 3 en reponse : ce fichier est le colis du #3\n/special seul en reponse : ce fichier ouvre un locker mais ne va avec aucun PDF\n/del ou /clear en reponse a un code : le retire de sa paire\n\nSous chaque etiquette republiee : Imprime, Clean, Del. Une fois imprimee, un bouton Drop pour la solder a l'unite.\n\nJe compte les colis a dropper. Le prix depend de l'expediteur d'origine, configurable sur le dashboard.\n\n/lit ou /unlit en reponse a un colis : change son type ET deplace le fichier dans le bon topic\n/litall ou /unlitall pour appliquer au dernier groupe recu\n/normal en reponse a un colis pour le remettre dans normaux (/normalall : tout le dernier groupe)\n/special en reponse a un fichier : l'envoie dans special, comme code du locker ou comme colis selon sa legende\n/prix 7.5 en reponse a un colis pour forcer son montant (sans reponse : applique au dernier groupe)\n/note fragile en reponse a un colis : il passe en premier a l'impression et s'affiche en rouge sur le site (/note seul efface)\n/poids 5 en reponse a un colis : 5 kg, payes en plus au prix du kilo de l'expediteur (/poids seul efface). Un poids ecrit dans la description (\"📦 mondial relay 5kg\", \"DPD 2 KG\", \"2560g\") est compte tout seul et note sur l'etiquette\n/transporteur en reponse a un colis pour choisir sa compagnie dans une liste (ou /transporteur chrono directement)\n/del ou /clear en reponse a un fichier pour le retirer du suivi (avec ou sans effacer le fichier)\n/imprime pour fusionner les etiquettes d'un transporteur en un seul PDF\n/fusion : les fichiers que tu m'envoies ensuite ne comptent pas, je les garde de cote ; /stopfusion pour les recevoir fusionnes en un seul PDF\n/bj : les fichiers BOITEJAUNE6N00034692547.pdf que tu m'envoies ensuite ne comptent pas, j'en garde le numero ; /stopbj pour recevoir d'un bloc leurs liens de suivi La Poste\n/save : sauvegarde des donnees en JSON, envoyee en prive (administrateurs)",
+        "Envoie-moi tes fichiers ici : je les classe et je les republie moi-meme dans le bon topic (normaux, LIT, boite jaune, special), sans toucher au fichier ni a sa legende. Une legende \"met lui\" ou \"met lui dedans\" (majuscules et fautes comprises) l'envoie dans special ; sinon, /special a la main.\n\nTu peux aussi poster directement dans un topic : je republie le fichier a l'identique dans ce meme topic, avec ses boutons, et j'efface le tien.\n\nDans special, chaque colis va avec le code qui ouvre son locker. Le code est hors suivi comme apres /clear, mais numerote avec son colis (meme numero sous les deux, dans l'ordre d'envoi, par client). La legende tranche entre code et colis (\"t'ouvres le locker avec ca\" / \"tu mets lui dedans\"), sinon image = code et PDF = colis. Un PDF label_….pdf (codes de locker, plusieurs pages) : chaque page devient un code dans special, jamais imprimé.\n/special image 3 en reponse : ce fichier (image ou PDF) ouvre le locker du #3\n/special pdf 3 en reponse : ce fichier est le colis du #3\n/special seul en reponse : ce fichier ouvre un locker mais ne va avec aucun PDF\n/del ou /clear en reponse a un code : le retire de sa paire\n\nSous chaque etiquette republiee : Imprime, Clean, Del. Une fois imprimee, un bouton Drop pour la solder a l'unite.\n\nJe compte les colis a dropper. Le prix depend de l'expediteur d'origine, configurable sur le dashboard.\n\n/lit ou /unlit en reponse a un colis : change son type ET deplace le fichier dans le bon topic\n/litall ou /unlitall pour appliquer au dernier groupe recu\n/normal en reponse a un colis pour le remettre dans normaux (/normalall : tout le dernier groupe)\n/special en reponse a un fichier : l'envoie dans special, comme code du locker ou comme colis selon sa legende\n/prix 7.5 en reponse a un colis pour forcer son montant (sans reponse : applique au dernier groupe)\n/note fragile en reponse a un colis : il passe en premier a l'impression et s'affiche en rouge sur le site (/note seul efface)\n/poids 5 en reponse a un colis : 5 kg, payes en plus au prix du kilo de l'expediteur (/poids seul efface). Un poids ecrit dans la description (\"📦 mondial relay 5kg\", \"DPD 2 KG\", \"2560g\") est compte tout seul et note sur l'etiquette\n/transporteur en reponse a un colis pour choisir sa compagnie dans une liste (ou /transporteur chrono directement)\n/del ou /clear en reponse a un fichier pour le retirer du suivi (avec ou sans effacer le fichier)\n/imprime pour fusionner les etiquettes d'un transporteur en un seul PDF\n/fusion : les fichiers que tu m'envoies ensuite ne comptent pas, je les garde de cote ; /stopfusion pour les recevoir fusionnes en un seul PDF\n/bj : les fichiers BOITEJAUNE6N00034692547.pdf que tu m'envoies ensuite ne comptent pas, j'en garde le numero ; /stopbj pour recevoir d'un bloc leurs liens de suivi La Poste\n/save : sauvegarde des donnees en JSON, envoyee en prive (administrateurs)",
         {},
         30000
       );
@@ -924,6 +926,12 @@ async function routeToTopic(bot, msg, attachment, batches, arrivee = null) {
     ? resolveForcedType(msg)
     : classifyFile({ fileName: attachment.fileName, caption: msg.caption });
 
+  // « label_<uuid>_<n>_<n>.pdf » : des codes de locker, un par page (voir
+  // republieCodesPdf) -- jamais un colis, donc jamais imprime
+  if (attachment.kind === "pdf" && estPdfDeCodes(attachment.fileName)) {
+    return republieCodesPdf(bot, msg, attachment, arrivee);
+  }
+
   // le code qui ouvre le locker, pas un colis : voir republieCode. La legende
   // dit lequel des deux c'est ; sans indice, image = code, PDF = colis.
   if (direct && type === "special" && roleSpecial(attachment.kind, msg.caption) === "code") {
@@ -1312,6 +1320,54 @@ async function effaceOriginaux(bot, chatId) {
 // colis. Ce n'est pas un colis -- comme apres un /clear : pas de prix, pas de
 // drop, pas d'impression -- mais elle est numerotee avec son PDF (voir
 // specials.js), et le numero s'affiche sous les deux.
+// « label_2db2d19f-f169-45bf-8cf7-2539e4ad936a_1795908847_1.pdf » : un PDF
+// de codes qui ouvrent les lockers, une page par code (5, 10 pages...). Chaque
+// page part seule dans special et devient un code, comme une image envoyee :
+// appariee dans l'ordre aux colis de l'expediteur qui attendent leur code, et
+// visible dans le mode locker.
+const PDF_DE_CODES = /^label_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}_\d+_\d+\.pdf$/i;
+const estPdfDeCodes = (nom) => PDF_DE_CODES.test(String(nom || ""));
+
+async function republieCodesPdf(bot, msg, attachment, arrivee = null) {
+  const source = await PDFDocument.load(await telechargeFichier(bot, attachment.fileId), { ignoreEncryption: true });
+  const pages = source.getPageCount();
+  const senderName = extractSenderName(msg);
+  // une reprise (coupure a la page 4 sur 10) repart de la page suivante : les
+  // codes deja crees ne sont pas doubles
+  const cle = `codes_pdf:${msg.chat.id}:${msg.message_id}`;
+  const faites = Number(getSetting(cle, "0")) || 0;
+  const base = String(attachment.fileName).replace(/\.pdf$/i, "");
+  for (let i = faites; i < pages; i += 1) {
+    const doc = await PDFDocument.create();
+    const [page] = await doc.copyPages(source, [i]);
+    doc.addPage(page);
+    const nom = pages > 1 ? `${base}_page${i + 1}.pdf` : attachment.fileName;
+    const octets = Buffer.from(await doc.save());
+    const envoi = await ecritureGroupe(
+      () =>
+        bot.sendDocument(AUTO_GROUP_CHAT_ID, octets, { message_thread_id: TOPIC_BY_TYPE.special }, {
+          filename: nom,
+          contentType: "application/pdf",
+        }),
+      { envoi: true }
+    );
+    const fileId = envoi?.document?.file_id;
+    if (!fileId) throw new Error(`${nom} : Telegram n'a pas rendu le fichier`);
+    const { paire, completee } = apparieCode(fileId, senderName, "pdf");
+    setCodeMessage(paire.id, AUTO_GROUP_CHAT_ID, envoi.message_id);
+    majBoutonsCode(bot, paire);
+    if (completee && paire.colis_id) boutonsEnFinDeFile.add(paire.colis_id);
+    if (arrivee && i === 0) arriveeLiee(arrivee.id, { paireId: paire.id });
+    setSetting(cle, String(i + 1));
+  }
+  setSetting(cle, "null");
+  // poste a la main dans un topic : l'original laisse la place aux pages
+  if (msg.chat.type !== "private") bot.deleteMessage(msg.chat.id, msg.message_id).catch(() => {});
+  queueReaction(bot, msg.chat.id, msg.message_id, REACTION_RECEIVED);
+  replyEphemeral(bot, msg, `🔑 ${pages} code${pages > 1 ? "s" : ""} de locker ajouté${pages > 1 ? "s" : ""} dans special (pas d'impression).`, {}, LECTURE_MS);
+  return {};
+}
+
 async function republieCode(bot, msg, attachment, arrivee = null) {
   // une reprise : la paire existe deja (creee au premier essai)
   let paire = arrivee?.paire_id ? getPaire(arrivee.paire_id) : null;
