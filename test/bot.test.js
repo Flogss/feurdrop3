@@ -93,6 +93,18 @@ test("une planche A4 recue est republiee recadree, et c'est elle qui s'imprime",
   const [page] = (await PDFDocument.load(publie.params._fichiers.document.octets)).getPages();
   assert.deepEqual([page.getWidth(), page.getHeight()], [288, 432]);
   assert.match(colis().file_id, /^DOC\d+$/, "l'impression part du fichier recadre");
+  assert.equal(messagesA(ADMIN, /imprimer avec l'autre/).length, 0, "debout : rien a signaler");
+});
+
+test("une etiquette large (La Poste / DHL) : reponse « a imprimer avec l'autre »", { skip: !require("../src/pdfLisible").popplerDisponible() && "poppler absent" }, async () => {
+  faux.fichier("LARGE", await require("./fixtures/planche").plancheLarge());
+  const envoi = fichierPrive(ADMIN);
+  envoi.message.document.file_id = "LARGE";
+  envoi.message.document.file_name = "CZ212328955FR.pdf";
+  faux.livre(envoi);
+  assert.ok(await faux.attends(() => messagesA(ADMIN, /imprimer avec l'autre/).length === 1, 8000), "rappel envoye");
+  const [rappel] = messagesA(ADMIN, /imprimer avec l'autre/);
+  assert.equal(Number(rappel.params.reply_to_message_id), envoi.message.message_id, "en reponse au fichier");
 });
 
 test("acces depuis l'app : un refuse apparait dans les demandes, un appui l'autorise", async () => {

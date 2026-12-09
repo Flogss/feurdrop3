@@ -1238,9 +1238,9 @@ function reposeBoutonsDecoupes(bot) {
   if (lignes.length) console.log(`[bot] boutons reposes sur ${lignes.length} etiquette(s) decoupee(s)`);
 }
 
-// Les octets d'un PDF de colis recadre sur son etiquette, ou null (deja au
-// format, pas un PDF, LIT -- l'imprimante a rouleau recadre elle-meme --, ou
-// une erreur : la copie identique part alors, rien n'est perdu).
+// Un PDF de colis recadre sur son etiquette : { octets (null si deja au
+// format), large }, ou null (pas un PDF, LIT -- l'imprimante a rouleau recadre
+// elle-meme --, ou une erreur : la copie identique part alors, rien n'est perdu).
 async function pdfRecadre(bot, colisCree) {
   // addColis ne rend qu'une partie de la ligne : le fichier est en base
   const colis = getColisById(colisCree.id) || colisCree;
@@ -1262,7 +1262,8 @@ async function republieColis(bot, msg, colis, topic, { direct, reprise }) {
   const options = { message_thread_id: topic, ...(clavier ? { reply_markup: clavier } : {}) };
   // une planche A4 (etiquette + instructions, moitie vide) part recadree en
   // 10x15 ; tout le reste, et le moindre souci, en copie identique
-  const recadre = await pdfRecadre(bot, colis);
+  const etiquette = await pdfRecadre(bot, colis);
+  const recadre = etiquette?.octets;
   let copie;
   try {
     copie = await ecritureGroupe(
@@ -1289,6 +1290,14 @@ async function republieColis(bot, msg, colis, topic, { direct, reprise }) {
   if (clavier) retiensBoutons(AUTO_GROUP_CHAT_ID, copie.message_id, clavier);
   if (direct) planifieEffacement(msg, copie.message_id, { colisId: colis.id });
   if (!direct) queueReaction(bot, msg.chat.id, msg.message_id, REACTION_RECEIVED);
+  // une etiquette large (La Poste / DHL) : ses codes-barres trop fins pour la
+  // thermique. En reponse au fichier envoye -- dans le groupe, l'original
+  // s'efface : a sa copie.
+  if (etiquette?.large) {
+    const [chatId, messageId, extra] = direct ? [AUTO_GROUP_CHAT_ID, copie.message_id, { message_thread_id: topic }] : [msg.chat.id, msg.message_id, {}];
+    const envoi = () => bot.sendMessage(chatId, "🖨️ À imprimer avec l'autre", { ...extra, reply_to_message_id: messageId, allow_sending_without_reply: true });
+    (direct ? ecritureGroupe(envoi) : envoi()).catch((err) => console.error("[bot] rappel autre imprimante", err.message));
+  }
   if (reprise) console.log(`[bot] colis #${colis.id} republie au nouvel essai`);
   return { colis };
 }

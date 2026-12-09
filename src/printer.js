@@ -279,15 +279,24 @@ async function addImagePage(out, bytes, numero = null) {
 // ciseaux -- ce que le bot republie. La zone vient de labelRegion, qui ne jette
 // jamais un morceau portant un code-barres. null quand il n'y a rien a
 // recadrer (deja au format, ou zone introuvable) : on garde alors l'original.
+// `large` : une etiquette plus large que haute (La Poste / DHL) -- tournee et
+// reduite pour tenir en 10x15, ses codes-barres deviennent trop fins pour la
+// thermique : elle s'imprime sur l'autre imprimante.
 async function recadreEtiquette(bytes) {
   const { doc: src, bytes: lisibles } = await chargeImprimable(bytes);
   const out = await PDFDocument.create();
   let recadre = false;
+  let large = false;
   for (let i = 0; i < src.getPageCount(); i += 1) {
     const page = src.getPage(i);
     const media = toBox(page.getMediaBox());
     const region = auFormatEtiquette(media) ? null : await labelRegion(lisibles, i).catch(() => null);
     const aire = region ? (region.right - region.left) * (region.top - region.bottom) : Infinity;
+    if (region) {
+      const [l, h] = [region.right - region.left, region.top - region.bottom];
+      const [vueL, vueH] = pageRotation(page) % 180 ? [h, l] : [l, h];
+      if (vueL > vueH * 1.1) large = true;
+    }
     // moins de 85 % de la feuille : il y a vraiment quelque chose a retirer
     const box = region && aire < media.width * media.height * 0.85
       ? { left: media.left + region.left, bottom: media.bottom + region.bottom, right: media.left + region.right, top: media.bottom + region.top }
@@ -310,7 +319,7 @@ async function recadreEtiquette(bytes) {
       rotate: degrees(plan.rotation),
     });
   }
-  return recadre ? Buffer.from(await out.save()) : null;
+  return { octets: recadre ? Buffer.from(await out.save()) : null, large };
 }
 
 // Assemble les etiquettes bout a bout, une par page au format de l'imprimante.

@@ -22,4 +22,17 @@ async function planche() {
   return doc.save();
 }
 
-module.exports = { planche };
+// A4 portrait, une etiquette couchee (La Poste / DHL) en haut, blanc dessous
+async function plancheLarge() {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  page.drawRectangle({ x: 20, y: 440, width: 555, height: 380, borderWidth: 1, borderColor: rgb(0, 0, 0) });
+  for (let x = 60, i = 0; x < 520; i += 1) {
+    const l = (i % 3 === 0 ? 0.9 : 0.45) * MM;
+    page.drawRectangle({ x, y: 500, width: l, height: 25 * MM, color: rgb(0, 0, 0) });
+    x += l + (i % 2 ? 0.9 : 0.5) * MM;
+  }
+  return doc.save();
+}
+
+module.exports = { planche, plancheLarge };
