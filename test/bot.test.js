@@ -79,13 +79,17 @@ test("en prive, un PDF legende « MET ylui » part dans special", async () => {
   assert.equal(colis().type, "special");
 });
 
-test("passe pas : la photo (et sa description) puis le message partent au destinataire, aucun colis", async () => {
+test("passe pas : la photo (et sa description) puis le message partent a chaque destinataire, aucun colis", async () => {
   const { reglePassePas, lisPassePas } = require("../src/bot/passePas");
-  assert.throws(() => reglePassePas({ expediteur: "444", destinataire: "444" }), /différentes/);
-  reglePassePas({ expediteur: "444", destinataire: "555" });
-  assert.deepEqual(lisPassePas().destinataire, { id: "555", nom: "#555" });
+  // un reglage d'avant, a un seul destinataire, reste lu
+  db.setSetting("passe_pas", JSON.stringify({ expediteur: { id: "444", nom: "P" }, destinataire: { id: "555", nom: "R" } }));
+  assert.deepEqual(lisPassePas().destinataires, [{ id: "555", nom: "R" }]);
+  assert.throws(() => reglePassePas({ expediteur: "444", destinataires: ["555", "444"] }), /ne peut pas aussi recevoir/);
+  reglePassePas({ expediteur: "444", destinataires: ["555", "556", "555"] });
+  assert.deepEqual(lisPassePas().destinataires.map((d) => d.id), ["555", "556"], "sans doublon");
   const colisAvant = db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n;
-  const copiesVers555 = () => faux.appelsDe("copyMessage").filter((a) => Number(a.params.chat_id) === 555);
+  const copiesVers = (id) => faux.appelsDe("copyMessage").filter((a) => Number(a.params.chat_id) === id);
+  const copiesVers555 = () => copiesVers(555);
   const prive = (extra) => ({
     message: { message_id: numero++, from: { id: 444, first_name: "Passe" }, chat: { id: 444, type: "private" }, date: maintenant(), ...extra },
   });
@@ -95,9 +99,10 @@ test("passe pas : la photo (et sa description) puis le message partent au destin
   assert.ok(await faux.attends(() => copiesVers555().length === 1), "photo transmise");
   assert.equal(Number(copiesVers555()[0].params.from_chat_id), 444);
   assert.equal(Number(copiesVers555()[0].params.message_id), photo.message.message_id);
+  assert.ok(await faux.attends(() => copiesVers(556).length === 1), "et au deuxieme destinataire");
 
   faux.livre(prive({ text: "il est devant la porte" }));
-  assert.ok(await faux.attends(() => copiesVers555().length === 2), "message transmis");
+  assert.ok(await faux.attends(() => copiesVers555().length === 2 && copiesVers(556).length === 2), "message transmis aux deux");
   faux.livre(prive({ text: "/start" }));
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(copiesVers555().length, 2, "une commande n'est pas transmise");

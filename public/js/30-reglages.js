@@ -520,9 +520,19 @@ function optionsPassePas(personnes, choisi) {
 }
 
 function rendPassePas(v) {
-  $("passe-pas-expediteur").innerHTML = optionsPassePas(v.personnes || [], v.expediteur);
-  $("passe-pas-destinataire").innerHTML = optionsPassePas(v.personnes || [], v.destinataire);
-  $("passe-pas-etat").textContent = v.expediteur && v.destinataire ? "Actif" : "";
+  const personnes = [...(v.personnes || [])];
+  for (const d of v.destinataires || []) if (!personnes.some((p) => p.id === d.id)) personnes.push(d);
+  const coches = new Set((v.destinataires || []).map((d) => d.id));
+  $("passe-pas-expediteur").innerHTML = optionsPassePas(personnes, v.expediteur);
+  $("passe-pas-destinataires").innerHTML = personnes.length
+    ? personnes
+        .map(
+          (p) => `<label class="passe-pas-case"><input type="checkbox" value="${escapeAttr(p.id)}"${coches.has(p.id) ? " checked" : ""} />
+            <span>${escapeHtml(p.nom)} · ${escapeHtml(p.id)}</span></label>`
+        )
+        .join("")
+    : `<span class="setting-sub">Personne n'a encore écrit au bot</span>`;
+  $("passe-pas-etat").textContent = v.expediteur && v.destinataires?.length ? `Actif · ${pluriel(v.destinataires.length, "personne reçoit", "personnes reçoivent")}` : "";
 }
 
 let passePasPersonnes = [];
@@ -540,11 +550,16 @@ async function loadPassePas() {
 
 $("passe-pas-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const corps = { expediteur: $("passe-pas-expediteur").value, destinataire: $("passe-pas-destinataire").value };
+  const corps = {
+    expediteur: $("passe-pas-expediteur").value,
+    destinataires: [...document.querySelectorAll("#passe-pas-destinataires input:checked")].map((c) => c.value),
+  };
   agir(e.submitter || e.currentTarget.querySelector("button"), async () => {
     const v = await fetchJSON("/api/passe-pas", { method: "PUT", body: JSON.stringify(corps), headers: { "Content-Type": "application/json" } });
     rendPassePas({ ...v, personnes: passePasPersonnes });
-    return v.expediteur && v.destinataire ? `Passe pas : ${v.expediteur.nom} → ${v.destinataire.nom}` : "Passe pas désactivé";
+    return v.expediteur && v.destinataires.length
+      ? `Passe pas : ${v.expediteur.nom} → ${v.destinataires.map((d) => d.nom).join(", ")}`
+      : "Passe pas désactivé";
   }, { succes: (texte) => texte });
 });
 

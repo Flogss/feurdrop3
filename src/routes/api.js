@@ -385,7 +385,7 @@ router.delete("/acces-bot/:id", (req, res) => res.json(retireBot(req.params.id))
 router.get("/passe-pas", (req, res) => res.json({ ...lisPassePas(), personnes: personnesConnues() }));
 router.put("/passe-pas", (req, res) => {
   try {
-    res.json(reglePassePas({ expediteur: req.body?.expediteur, destinataire: req.body?.destinataire }));
+    res.json(reglePassePas({ expediteur: req.body?.expediteur, destinataires: req.body?.destinataires || [] }));
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
