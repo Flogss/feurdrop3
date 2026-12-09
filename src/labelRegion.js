@@ -19,7 +19,7 @@
 // d'instructions, jamais. Dans le doute on garde tout : perdre du papier est
 // sans consequence, couper un code-barres fait perdre le colis.
 
-const { rasterInkBox } = require("./rasterInk");
+const { rasterInkBox, coupeRendu } = require("./rasterInk");
 
 const MM = 72 / 25.4;
 const MIN_GUTTER = 6 * MM; // en-deca, c'est une simple marge entre deux blocs
@@ -481,6 +481,15 @@ async function labelRegion(bytes, pageIndex = 0) {
     if (rendu) {
       const retenu = trimmed ? intersect(ink, rendu) : rendu;
       if (!isEmpty(retenu)) ink = retenu;
+    }
+    // Feuille faite d'une seule image (Chronopost : instructions, pointille,
+    // bordereau) : le contenu ne montre aucune coupe, le rendu si.
+    if (!trimmed) {
+      const coupe = await coupeRendu(bytes, pageIndex, { rotation: page.rotate || 0 });
+      if (coupe) {
+        ink = coupe;
+        trimmed = true;
+      }
     }
 
     return {

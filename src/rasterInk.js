@@ -196,6 +196,147 @@ async function rasterInkBox(bytes, pageIndex, { rotation = 0 } = {}) {
   };
 }
 
+// --- Coupe sur le rendu -------------------------------------------------------
+// Une feuille livree en une seule image (Chronopost : instructions a gauche,
+// pointille, bordereau a droite) ne dit rien dans son contenu : seul le rendu
+// montre ou passe la coupe. Meme regle que labelRegion : on ne jette un morceau
+// que s'il est separe par une vraie gouttiere ET qu'il ne porte aucun
+// code-barres, alors que l'autre en porte.
+const MM_PX = DPI / 25.4;
+const GOUTTIERE_PX = Math.round(6 * MM_PX);
+const MORCEAU_MIN_PX = Math.round(35 * MM_PX);
+const BARRE_MAX_PX = Math.round(1.5 * MM_PX);
+const BARRE_HAUTEUR_PX = Math.round(6 * MM_PX);
+const TRAIT_FIN_PX = Math.round(1 * MM_PX); // un pointille de coupe, pas du contenu
+const BARRES_CODE = 12; // barres alignees sur une meme ligne : un code-barres
+// les barres d'un code se suivent de pres ; deux bords de cadre, non
+const ECART_BARRES_PX = Math.round(3 * MM_PX);
+
+// Nombre maximal de barres de code-barres croisees d'affilee par une meme ligne
+// (ou colonne, pour un code pivote) du rectangle [x0,x1[ x [y0,y1[.
+function scoreCodeBarres(image, x0, x1, y0, y1) {
+  const { width, data } = image;
+  const noir = (x, y) => data[y * width + x] <= WHITE;
+  let meilleur = 0;
+  for (const sens of ["h", "v"]) {
+    const [a0, a1, b0, b1] = sens === "h" ? [y0, y1, x0, x1] : [x0, x1, y0, y1];
+    const px = sens === "h" ? (b, a) => noir(b, a) : (b, a) => noir(a, b);
+    for (let a = a0; a + BARRE_HAUTEUR_PX < a1; a += 3) {
+      let barres = 0;
+      let finBarre = -Infinity;
+      let b = b0;
+      while (b < b1) {
+        if (!px(b, a)) {
+          b += 1;
+          continue;
+        }
+        const debut = b;
+        while (b < b1 && px(b, a)) b += 1;
+        if (b - debut > BARRE_MAX_PX) continue;
+        // une barre reste noire sur toute sa hauteur ; une lettre, non
+        const milieu = (debut + b) >> 1;
+        let tient = true;
+        for (let k = 2; k <= BARRE_HAUTEUR_PX && tient; k += 2) tient = px(milieu, a + k);
+        if (!tient) continue;
+        barres = debut - finBarre > ECART_BARRES_PX ? 1 : barres + 1;
+        finBarre = b;
+        if (barres > meilleur) meilleur = barres;
+      }
+      if (meilleur >= BARRES_CODE) return meilleur;
+    }
+  }
+  return meilleur;
+}
+
+// Plus large bande vide le long d'un axe, a l'interieur du contenu. Un trait
+// fin isole (le pointille de coupe) compte comme vide.
+function gouttiere(profil, seuil) {
+  const vide = profil.map((n) => n < seuil);
+  for (let i = 0; i < vide.length; ) {
+    if (vide[i]) {
+      i += 1;
+      continue;
+    }
+    let j = i;
+    while (j < vide.length && !vide[j]) j += 1;
+    if (j - i <= TRAIT_FIN_PX && i > 0 && j < vide.length) for (let k = i; k < j; k += 1) vide[k] = true;
+    i = j;
+  }
+  const premier = vide.indexOf(false);
+  const dernier = vide.lastIndexOf(false);
+  let best = null;
+  for (let i = premier; i <= dernier; ) {
+    if (!vide[i]) {
+      i += 1;
+      continue;
+    }
+    let j = i;
+    while (j <= dernier && vide[j]) j += 1;
+    if (!best || j - i > best[1] - best[0]) best = [i, j];
+    i = j;
+  }
+  return best && best[1] - best[0] >= GOUTTIERE_PX ? best : null;
+}
+
+// Le morceau de page qui porte le bordereau, en points PDF (origine en bas a
+// gauche), ou null si aucune coupe n'est evidente.
+async function coupeRendu(bytes, pageIndex, { rotation = 0 } = {}) {
+  if (!isAvailable() || rotation % 360 !== 0) return null;
+  let image;
+  try {
+    image = parsePgm(await renderGray(bytes, pageIndex));
+  } catch (err) {
+    return null;
+  }
+  if (!image || image.data.length < image.width * image.height) return null;
+  const { width, height, data } = image;
+
+  let zone = { x0: 0, x1: width, y0: 0, y1: height };
+  let coupe = false;
+  for (const axe of ["x", "y"]) {
+    const n = axe === "x" ? zone.x1 - zone.x0 : zone.y1 - zone.y0;
+    const profil = new Array(n).fill(0);
+    for (let y = zone.y0; y < zone.y1; y += 1) {
+      for (let x = zone.x0; x < zone.x1; x += 1) {
+        if (data[y * width + x] <= WHITE) profil[axe === "x" ? x - zone.x0 : y - zone.y0] += 1;
+      }
+    }
+    const g = gouttiere(profil, MIN_PIXELS);
+    if (!g) continue;
+    const avant = axe === "x" ? { ...zone, x1: zone.x0 + g[0] } : { ...zone, y1: zone.y0 + g[0] };
+    const apres = axe === "x" ? { ...zone, x0: zone.x0 + g[1] } : { ...zone, y0: zone.y0 + g[1] };
+    const taille = (z) => (axe === "x" ? z.x1 - z.x0 : z.y1 - z.y0);
+    const sAvant = scoreCodeBarres(image, avant.x0, avant.x1, avant.y0, avant.y1);
+    const sApres = scoreCodeBarres(image, apres.x0, apres.x1, apres.y0, apres.y1);
+    if (sAvant >= BARRES_CODE && sApres < 3 && taille(apres) >= MORCEAU_MIN_PX) zone = avant;
+    else if (sApres >= BARRES_CODE && sAvant < 3 && taille(avant) >= MORCEAU_MIN_PX) zone = apres;
+    else continue;
+    coupe = true;
+  }
+  if (!coupe) return null;
+
+  // l'encre du morceau garde, au plus juste
+  const parLigne = new Int32Array(height);
+  const parColonne = new Int32Array(width);
+  for (let y = zone.y0; y < zone.y1; y += 1) {
+    for (let x = zone.x0; x < zone.x1; x += 1) {
+      if (data[y * width + x] > WHITE) continue;
+      parLigne[y] += 1;
+      parColonne[x] += 1;
+    }
+  }
+  const [minY, maxY] = etendue(parLigne, MIN_PIXELS);
+  const [minX, maxX] = etendue(parColonne, MIN_PIXELS);
+  if (maxX < 0 || maxY < 0) return null;
+  const toPt = 72 / DPI;
+  return {
+    left: minX * toPt,
+    right: (maxX + 1) * toPt,
+    bottom: (height - maxY - 1) * toPt,
+    top: (height - minY) * toPt,
+  };
+}
+
 // Premiere page d'un PDF en PNG, recadree sur ce qu'elle porte. Sert au mode
 // locker : un code d'ouverture envoye en PDF tient souvent dans un coin d'une
 // page A4, et affiche tel quel sur un telephone il serait minuscule. La marge
@@ -229,4 +370,4 @@ async function renduPng(bytes, { dpi = 200, margePt = 14 } = {}) {
   });
 }
 
-module.exports = { rasterInkBox, renduPng, isAvailable };
+module.exports = { rasterInkBox, coupeRendu, renduPng, isAvailable };
