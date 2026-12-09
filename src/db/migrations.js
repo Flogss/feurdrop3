@@ -548,6 +548,16 @@ const MIGRATIONS = [
       db.exec("CREATE INDEX IF NOT EXISTS idx_sessions_parent ON sessions(parent_id)");
     },
   },
+  {
+    version: 14,
+    nom: "pages des PDF label_ : leur onglet du mode locker",
+    applique(db) {
+      // une page d'un PDF label_….pdf (etiquettes Chronopost Relais) : son
+      // propre onglet du mode locker, hors numeros et hors appairage (specials.js)
+      const colonnes = db.prepare("PRAGMA table_info(paires_special)").all().map((c) => c.name);
+      if (!colonnes.includes("lot")) db.exec("ALTER TABLE paires_special ADD COLUMN lot TEXT");
+    },
+  },
 ];
 
 const VERSION_SCHEMA = MIGRATIONS[MIGRATIONS.length - 1].version;

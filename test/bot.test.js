@@ -114,7 +114,7 @@ test("acces depuis l'app : un refuse apparait dans les demandes, un appui l'auto
   assert.throws(() => autoriseBot("+33612345678"), /invalide/);
 });
 
-test("un PDF « label_<uuid>_… » : un code de locker par page dans special, aucun colis", async () => {
+test("un PDF « label_<uuid>_… » : une etiquette par page dans l'onglet du mode locker, aucun colis", async () => {
   const { PDFDocument } = require("pdf-lib");
   const doc = await PDFDocument.create();
   for (let i = 0; i < 3; i += 1) doc.addPage([200 + i, 300]);
@@ -124,13 +124,60 @@ test("un PDF « label_<uuid>_… » : un code de locker par page dans special, a
   envoi.message.document.file_id = "CODES3";
   envoi.message.document.file_name = "label_2db2d19f-f169-45bf-8cf7-2539e4ad936a_1795908847_1.pdf";
   faux.livre(envoi);
-  const codes = () => db.db.prepare("SELECT * FROM paires_special WHERE code_file_id IS NOT NULL ORDER BY id").all();
-  assert.ok(await faux.attends(() => codes().length === 3, 8000), "3 codes");
-  assert.ok(codes().every((p) => p.code_file_kind === "pdf" && p.code_chat_id === GROUPE && p.code_message_id));
+  const lot = () => db.db.prepare("SELECT * FROM paires_special WHERE lot IS NOT NULL ORDER BY id").all();
+  assert.ok(await faux.attends(() => lot().length === 3, 8000), "3 etiquettes");
+  assert.ok(lot().every((p) => p.code_file_kind === "pdf" && p.code_chat_id === GROUPE && p.code_message_id && p.seul === 1 && !p.colis_id));
+  assert.deepEqual(lot().map((p) => [p.numero, p.lot]), [1, 2, 3].map((n) => [n, "label_2db2d19f-f169-45bf-8cf7-2539e4ad936a_1795908847_1"]));
   assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n, colisAvant, "pas de colis : rien a imprimer");
   const pages = faux.appelsDe("sendDocument").filter((a) => /_page\d\.pdf$/.test(a.params._fichiers?.document?.nom || ""));
   assert.deepEqual(pages.map((a) => a.params._fichiers.document.nom.slice(-9)), ["page1.pdf", "page2.pdf", "page3.pdf"]);
   assert.ok(pages.every((a) => Number(a.params.message_thread_id) === 5), "topic special");
+
+  // les pages ne prennent pas les numeros des colis speciaux
+  const { apparieColis, listePaires } = require("../src/specials");
+  const pris = new Set(listePaires().filter((p) => !p.lot).map((p) => p.numero));
+  let attendu = 1;
+  while (pris.has(attendu)) attendu += 1;
+  const special = db.addColis("Lot test", { type: "special", fileName: "s.pdf", fileId: "S1", fileKind: "pdf" });
+  assert.equal(apparieColis(special.id, "Lot test").paire.numero, attendu);
+});
+
+test("boutons d'un code : changer de colis, puis supprimer", async () => {
+  const sp = require("../src/specials");
+  const a = db.addColis("Boutons", { type: "special", fileName: "a.pdf", fileId: "A1", fileKind: "pdf" });
+  const b = db.addColis("Boutons", { type: "special", fileName: "b.pdf", fileId: "B1", fileKind: "pdf" });
+  const pa = sp.apparieColis(a.id, "Boutons").paire;
+  const pb = sp.apparieColis(b.id, "Boutons").paire;
+  const code = sp.apparieCode("IMGCODE", "Boutons", "image").paire;
+  assert.equal(code.id, pa.id, "le code va d'abord au premier colis");
+  sp.setCodeMessage(code.id, GROUPE, 9001);
+  const presse = (data, id) =>
+    faux.livre({
+      callback_query: {
+        id,
+        from: { id: ADMIN, first_name: "Flo" },
+        chat_instance: "x",
+        message: { message_id: 9001, chat: { id: GROUPE, type: "supergroup" }, date: maintenant() },
+        data,
+      },
+    });
+  const reponse = (id) => faux.appelsDe("answerCallbackQuery").find((r) => r.params.callback_query_id === id);
+
+  presse(`sp:${code.id}:chg`, "cb-chg");
+  assert.ok(await faux.attends(() => reponse("cb-chg")));
+  const menu = faux.appelsDe("editMessageReplyMarkup").filter((r) => Number(r.params.message_id) === 9001).at(-1);
+  assert.match(JSON.stringify(menu.params.reply_markup), new RegExp(`sp:${code.id}:to:${pb.numero}`), "le colis b est propose");
+
+  presse(`sp:${code.id}:to:${pb.numero}`, "cb-to");
+  assert.ok(await faux.attends(() => reponse("cb-to")));
+  assert.match(reponse("cb-to").params.text, new RegExp(`relié au #${pb.numero}`));
+  assert.equal(sp.getPaire(pb.id).code_file_id, "IMGCODE", "le code est passe au colis b");
+  assert.equal(sp.getPaire(pa.id).code_file_id, null, "le colis a attend de nouveau son code");
+
+  presse(`sp:${pb.id}:delok`, "cb-del");
+  assert.ok(await faux.attends(() => reponse("cb-del")));
+  assert.equal(sp.getPaire(pb.id).code_file_id, null, "code supprime");
+  assert.ok(await faux.attends(() => faux.appelsDe("deleteMessage").some((r) => Number(r.params.message_id) === 9001)), "message efface");
 });
 
 test("le groupe de travail fonctionne comme avant, sans verification", async () => {

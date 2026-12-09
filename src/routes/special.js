@@ -27,6 +27,8 @@ router.get("/paires", (req, res) => {
       code: p.code,
       // un code qui ne va avec aucun PDF : il n'est pas "incomplet"
       seul: p.seul,
+      // une page d'un PDF label_….pdf : onglet « Étiquettes PDF »
+      lot: p.lot || null,
       colis: p.colis_id
         ? { id: p.colis_id, fileName: p.file_name, note: p.note, printed: Boolean(p.printed_at) }
         : null,

@@ -5,6 +5,9 @@
 
 let lockerPaires = [];
 let lockerIndex = 0;
+// « colis » : les codes des colis speciaux ; « lot » : les pages des PDF
+// label_….pdf (etiquettes Chronopost Relais), dans leur propre onglet
+let lockerOnglet = "colis";
 let lockerVerrou = null;
 
 async function loadSpecialCount() {
@@ -32,18 +35,28 @@ async function loadSpecial() {
     return;
   }
 
+  $("special-link-count").textContent = paires.length ? String(paires.length) : "";
+  const lots = paires.filter((p) => p.lot);
+  const colis = paires.filter((p) => !p.lot);
+  $("special-n-colis").textContent = colis.length;
+  $("special-n-lot").textContent = lots.length;
+  const enLot = lockerOnglet === "lot";
+  paires = enLot ? lots : colis;
   lockerPaires = paires;
   const avecCode = paires.filter((p) => p.code).length;
-  $("special-count").textContent = paires.length
-    ? `${pluriel(paires.length, "paire", "paires")} · ${pluriel(avecCode, "code arrivé", "codes arrivés")}`
-    : "Aucun code en attente";
-  $("special-link-count").textContent = paires.length ? String(paires.length) : "";
+  $("special-count").textContent = enLot
+    ? lots.length ? pluriel(lots.length, "étiquette à scanner", "étiquettes à scanner") : "Aucune étiquette PDF"
+    : paires.length
+      ? `${pluriel(paires.length, "paire", "paires")} · ${pluriel(avecCode, "code arrivé", "codes arrivés")}`
+      : "Aucun code en attente";
   const depart = $("special-start");
   depart.disabled = paires.length === 0;
-  depart.lastElementChild.textContent = paires.length ? `Commencer au #${paires[0].numero}` : "Commencer";
+  depart.lastElementChild.textContent = paires.length && !enLot ? `Commencer au #${paires[0].numero}` : "Commencer";
 
   if (paires.length === 0) {
-    liste.innerHTML = vide("key", "Aucun code en attente", "Les codes postés dans le topic spécial arriveront ici.");
+    liste.innerHTML = enLot
+      ? vide("key", "Aucune étiquette PDF", "Les PDF label_….pdf envoyés au bot arriveront ici, une étiquette par page.")
+      : vide("key", "Aucun code en attente", "Les codes postés dans le topic spécial arriveront ici.");
     return;
   }
 
@@ -55,24 +68,29 @@ async function loadSpecial() {
       const manque = !p.code ? "Code manquant" : !p.colis && !p.seul ? "PDF manquant" : "";
       const etat = manque
         ? `<span class="sp-state ko">${manque}</span>`
-        : p.seul
+        : p.lot
+          ? `<span class="sp-state">À scanner</span>`
+          : p.seul
           ? `<span class="sp-state">Code seul</span>`
           : p.colis?.printed
             ? `<span class="sp-state ok">Imprimé</span>`
             : `<span class="sp-state">À imprimer</span>`;
       return `<button class="sp-card${manque ? " incomplete" : ""} is-new" style="--n:${Math.min(i, 10)}" data-locker="${i}" type="button">
-        <span class="sp-top"><span class="sp-num">#${p.numero}</span>${etat}</span>
+        <span class="sp-top"><span class="sp-num">${numeroLocker(p)}</span>${etat}</span>
         ${
           p.code
             ? `<img class="sp-thumb" loading="lazy" src="/api/special/code/${p.id}" alt="Code #${p.numero}" />`
             : `<span class="sp-thumb sp-thumb-vide">${ico("key")}</span>`
         }
-        <span class="sp-name">${escapeHtml(p.colis?.fileName || (p.seul ? "Sans colis" : "PDF pas encore arrivé"))}</span>
+        <span class="sp-name">${escapeHtml(p.lot || p.colis?.fileName || (p.seul ? "Sans colis" : "PDF pas encore arrivé"))}</span>
         <span class="sp-sub">${escapeHtml(p.sender || "")}</span>
       </button>`;
     })
     .join("");
 }
+
+// une etiquette d'un PDF label_ porte le numero de sa page, pas un « #n »
+const numeroLocker = (p) => (p.lot ? `Page ${p.numero}` : `#${p.numero}`);
 
 function ouvreLocker(index) {
   if (lockerPaires.length === 0) return;
@@ -158,7 +176,7 @@ window.addEventListener("resize", () => {
 function afficheLocker(sens = 0) {
   const p = lockerPaires[lockerIndex];
   const num = $("locker-num");
-  num.textContent = `#${p.numero}`;
+  num.textContent = numeroLocker(p);
   if (sens) rejoue(num, "swap", 450);
   $("locker-pos").textContent = `${lockerIndex + 1} / ${lockerPaires.length}`;
 
@@ -180,7 +198,7 @@ function afficheLocker(sens = 0) {
     if (img.complete) ajusteCode();
   }
 
-  $("locker-file").textContent = p.colis?.fileName || (p.seul ? "Code seul — aucun colis" : "PDF pas encore arrivé");
+  $("locker-file").textContent = p.lot || p.colis?.fileName || (p.seul ? "Code seul — aucun colis" : "PDF pas encore arrivé");
   $("locker-sub").textContent = [p.sender, p.colis?.note ? `Note : ${p.colis.note}` : ""].filter(Boolean).join(" · ");
 
   const bouton = $("locker-drop");
@@ -269,6 +287,20 @@ $("locker-close").addEventListener("click", fermeLocker);
 $("special-start").addEventListener("click", () => ouvreLocker(0));
 $("special-link").addEventListener("click", () => switchView("special"));
 $("special-back").addEventListener("click", () => switchView("dashboard"));
+
+document.querySelector(".locker-onglets").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-onglet]");
+  if (!b || b.dataset.onglet === lockerOnglet) return;
+  lockerOnglet = b.dataset.onglet;
+  for (const s of document.querySelectorAll(".locker-onglets .seg")) {
+    const on = s === b;
+    s.classList.toggle("is-on", on);
+    s.setAttribute("aria-checked", String(on));
+  }
+  haptique();
+  $("special-list").innerHTML = "";
+  loadSpecial();
+});
 
 $("special-list").addEventListener("click", (e) => {
   const carte = e.target.closest("[data-locker]");

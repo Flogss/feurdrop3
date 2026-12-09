@@ -67,6 +67,9 @@ const {
   retireCode,
   rendSeul,
   finiSeul,
+  ajouteCodeDeLot,
+  pairesAvecColis,
+  codeDe,
 } = require("./specials");
 const { notifyNewColis } = require("./push");
 const { classifyFile } = require("./classify");
@@ -1345,11 +1348,11 @@ async function effaceOriginaux(bot, chatId) {
 // colis. Ce n'est pas un colis -- comme apres un /clear : pas de prix, pas de
 // drop, pas d'impression -- mais elle est numerotee avec son PDF (voir
 // specials.js), et le numero s'affiche sous les deux.
-// « label_2db2d19f-f169-45bf-8cf7-2539e4ad936a_1795908847_1.pdf » : un PDF
-// de codes qui ouvrent les lockers, une page par code (5, 10 pages...). Chaque
-// page part seule dans special et devient un code, comme une image envoyee :
-// appariee dans l'ordre aux colis de l'expediteur qui attendent leur code, et
-// visible dans le mode locker.
+// « label_2db2d19f-f169-45bf-8cf7-2539e4ad936a_1795908847_1.pdf » : des
+// etiquettes Chronopost Relais a scanner au locker, une par page (5, 10...).
+// Chaque page part seule dans special et rejoint l'onglet « Étiquettes PDF » du
+// mode locker, numerotee par sa page : elle ne prend ni numero de colis
+// special ni code en attente (ajouteCodeDeLot), et ne s'imprime jamais.
 const PDF_DE_CODES = /^label_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}_\d+_\d+\.pdf$/i;
 const estPdfDeCodes = (nom) => PDF_DE_CODES.test(String(nom || ""));
 
@@ -1378,10 +1381,9 @@ async function republieCodesPdf(bot, msg, attachment, arrivee = null) {
     );
     const fileId = envoi?.document?.file_id;
     if (!fileId) throw new Error(`${nom} : Telegram n'a pas rendu le fichier`);
-    const { paire, completee } = apparieCode(fileId, senderName, "pdf");
+    const paire = ajouteCodeDeLot(fileId, senderName, base, i + 1);
     setCodeMessage(paire.id, AUTO_GROUP_CHAT_ID, envoi.message_id);
     majBoutonsCode(bot, paire);
-    if (completee && paire.colis_id) boutonsEnFinDeFile.add(paire.colis_id);
     if (arrivee && i === 0) arriveeLiee(arrivee.id, { paireId: paire.id });
     setSetting(cle, String(i + 1));
   }
@@ -1389,7 +1391,7 @@ async function republieCodesPdf(bot, msg, attachment, arrivee = null) {
   // poste a la main dans un topic : l'original laisse la place aux pages
   if (msg.chat.type !== "private") bot.deleteMessage(msg.chat.id, msg.message_id).catch(() => {});
   queueReaction(bot, msg.chat.id, msg.message_id, REACTION_RECEIVED);
-  replyEphemeral(bot, msg, `🔑 ${pages} code${pages > 1 ? "s" : ""} de locker ajouté${pages > 1 ? "s" : ""} dans special (pas d'impression).`, {}, LECTURE_MS);
+  replyEphemeral(bot, msg, `📄 ${pages} étiquette${pages > 1 ? "s" : ""} ajoutée${pages > 1 ? "s" : ""} au mode locker, onglet « Étiquettes PDF » (pas d'impression).`, {}, LECTURE_MS);
   return {};
 }
 
@@ -1434,8 +1436,41 @@ async function republieCode(bot, msg, attachment, arrivee = null) {
 // editions de plus dans la file. L'etat se lit sous le PDF, sur le site et
 // dans le mode locker ; taper sur le code dit a quel colis il va.
 function boutonsCode(paire) {
+  if (paire.lot) {
+    return {
+      inline_keyboard: [
+        [{ text: `📄 Étiquette ${paire.numero} · mode locker`, callback_data: `sp:${paire.id}` }],
+        [{ text: "🗑 Supprimer", callback_data: `sp:${paire.id}:del` }],
+      ],
+    };
+  }
   const texte = paire.seul ? `🔑 Code #${paire.numero} · seul` : `🔑 Code #${paire.numero}`;
-  return { inline_keyboard: [[{ text: texte, callback_data: `sp:${paire.id}` }]] };
+  return {
+    inline_keyboard: [
+      [{ text: texte, callback_data: `sp:${paire.id}` }],
+      [
+        { text: "🔁 Changer de colis", callback_data: `sp:${paire.id}:chg` },
+        { text: "🗑 Supprimer", callback_data: `sp:${paire.id}:del` },
+      ],
+    ],
+  };
+}
+
+// « Changer de colis » : un bouton par colis special en cours ; le code va a
+// celui qu'on touche (comme /special image N).
+function boutonsChangeCode(paire) {
+  const cibles = pairesAvecColis().filter((p) => p.id !== paire.id).slice(0, 40);
+  const lignes = [];
+  for (let i = 0; i < cibles.length; i += 2) {
+    lignes.push(
+      cibles.slice(i, i + 2).map((p) => ({
+        text: `#${p.numero} ${String(p.file_name || "").replace(/\.pdf$/i, "").slice(0, 18)}`,
+        callback_data: `sp:${paire.id}:to:${p.numero}`,
+      }))
+    );
+  }
+  lignes.push([{ text: "✖️ Annuler", callback_data: `sp:${paire.id}:x` }]);
+  return { inline_keyboard: lignes };
 }
 
 function majBoutonsCode(bot, paire) {
@@ -1447,9 +1482,13 @@ function majBoutonsCode(bot, paire) {
   }).catch(() => {});
 }
 
-// Taper sur le bouton d'un code : a quel colis il va.
-function handleCodeButton(bot, query) {
-  const paire = getPaire(Number((query.data || "").split(":")[1]));
+// Taper sur le bouton d'un code : a quel colis il va. Les autres boutons :
+// changer son colis (`chg`, puis `to:N`), le supprimer (`del`, puis `delok`),
+// revenir (`x`).
+async function handleCodeButton(bot, query) {
+  const [, rawId, action, arg] = (query.data || "").split(":");
+  if (action) return handleCodeAction(bot, query, Number(rawId), action, arg);
+  const paire = getPaire(Number(rawId));
   const colis = paire?.colis_id ? getColisById(paire.colis_id) : null;
   const texte = !paire
     ? "Code inconnu."
@@ -1459,6 +1498,78 @@ function handleCodeButton(bot, query) {
         ? `Code #${paire.numero} : seul, il ne va avec aucun PDF.`
         : `Code #${paire.numero} : en attente de son PDF.`;
   return bot.answerCallbackQuery(query.id, { text: texte, show_alert: true }).catch(() => {});
+}
+
+async function handleCodeAction(bot, query, paireId, action, arg) {
+  const paire = getPaire(paireId);
+  const { id: chatId } = query.message.chat;
+  const messageId = query.message.message_id;
+  const repond = (text, alerte = false) => bot.answerCallbackQuery(query.id, { text, show_alert: alerte }).catch(() => {});
+  if (!paire) {
+    await poseBoutonsMaintenant(bot, chatId, messageId, { inline_keyboard: [] });
+    return repond("Ce code n'est plus suivi.");
+  }
+
+  if (action === "x") {
+    await poseBoutonsMaintenant(bot, chatId, messageId, boutonsCode(paire));
+    return repond("");
+  }
+  if (action === "del") {
+    await poseBoutonsMaintenant(bot, chatId, messageId, {
+      inline_keyboard: [
+        [
+          { text: "✅ Oui, supprimer", callback_data: `sp:${paire.id}:delok` },
+          { text: "✖️ Annuler", callback_data: `sp:${paire.id}:x` },
+        ],
+      ],
+    });
+    return repond(paire.lot ? `Supprimer l'étiquette ${paire.numero} ?` : `Supprimer le code #${paire.numero} ?`);
+  }
+  if (action === "delok") {
+    const reste = retireCode(paire.id);
+    if (reste?.colis_id) refreshFileButtons(bot, getColisById(reste.colis_id));
+    ecritureGroupe(() => bot.deleteMessage(paire.code_chat_id || chatId, paire.code_message_id || messageId)).catch((err) =>
+      console.error("[bot] suppression du code impossible :", err.message)
+    );
+    return repond(paire.lot ? `Étiquette ${paire.numero} supprimée.` : `Code #${paire.numero} supprimé.`);
+  }
+  if (action === "chg") {
+    if (paire.lot) return repond("Une étiquette PDF ne va avec aucun colis.", true);
+    const clavier = boutonsChangeCode(paire);
+    if (clavier.inline_keyboard.length === 1) return repond("Aucun autre colis spécial en cours.", true);
+    await poseBoutonsMaintenant(bot, chatId, messageId, clavier);
+    return repond("À quel colis va ce code ?");
+  }
+  if (action === "to") {
+    const numero = Number(arg);
+    const element = codeDe(paire);
+    if (!element) return repond("Ce code n'a plus de fichier.", true);
+    let resultat;
+    try {
+      resultat = relie(numero, "code", element);
+    } catch (err) {
+      return repond(err.message, true);
+    }
+    // tout ce qui a bouge reprend ses boutons (comme /special image N)
+    const touchees = new Set([resultat.cible.id, paire.id]);
+    if (resultat.deloge) {
+      const p = paireParNumero(resultat.deloge.numero);
+      if (p) touchees.add(p.id);
+    }
+    for (const id of touchees) {
+      const p = getPaire(id);
+      if (!p) continue;
+      if (p.code_message_id) majBoutonsCode(bot, p);
+      if (p.colis_id) refreshFileButtons(bot, getColisById(p.colis_id));
+    }
+    // ce message-ci reprend tout de suite ses boutons normaux
+    const ici = paireDuCode(chatId, messageId);
+    if (ici) await poseBoutonsMaintenant(bot, chatId, messageId, boutonsCode(ici));
+    refreshGroupStats();
+    const deloge = resultat.deloge && resultat.deloge.numero !== numero ? ` L'ancien code du #${numero} passe au #${resultat.deloge.numero}.` : "";
+    return repond(resultat.deja ? `C'est déjà le code du #${numero}.` : `Code relié au #${numero}.${deloge}`, Boolean(deloge));
+  }
+  return repond("");
 }
 
 function lotCourant(batches, chatId, type) {

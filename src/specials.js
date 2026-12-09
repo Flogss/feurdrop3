@@ -51,7 +51,7 @@ const EN_COURS_SQL = `(
 
 function numeroLibre() {
   const pris = new Set(
-    db.prepare(`SELECT numero FROM paires_special p WHERE ${EN_COURS_SQL}`).all().map((r) => r.numero)
+    db.prepare(`SELECT numero FROM paires_special p WHERE p.lot IS NULL AND ${EN_COURS_SQL}`).all().map((r) => r.numero)
   );
   let n = 1;
   while (pris.has(n)) n += 1;
@@ -128,6 +128,29 @@ function apparieCode(fileId, senderName, fileKind = "image") {
   return { paire: getPaire(info.lastInsertRowid), completee: false };
 }
 
+// Une page d'un PDF label_….pdf : une etiquette a scanner au locker, dans son
+// onglet du mode locker. Numerotee par sa page (1 a 10), pas par les numeros
+// des colis speciaux ; « seul » : elle n'attend aucun colis, « Fait » la retire.
+function ajouteCodeDeLot(fileId, senderName, lot, page) {
+  const info = db
+    .prepare(
+      "INSERT INTO paires_special (numero, sender_name, code_file_id, code_file_kind, seul, lot) VALUES (?, ?, ?, 'pdf', 1, ?)"
+    )
+    .run(page, senderName || null, fileId, lot);
+  return getPaire(info.lastInsertRowid);
+}
+
+// Les paires qui peuvent recevoir un code (bouton « Changer de colis ») : les
+// colis speciaux en cours, dans l'ordre des numeros.
+function pairesAvecColis() {
+  return db
+    .prepare(
+      `SELECT p.id, p.numero, c.file_name FROM paires_special p JOIN colis c ON c.id = p.colis_id
+       WHERE p.lot IS NULL AND ${EN_COURS_SQL} ORDER BY p.numero`
+    )
+    .all();
+}
+
 // Le message du code republie par le bot : pour mettre a jour son bouton
 // quand son PDF arrive.
 function setCodeMessage(paireId, chatId, messageId) {
@@ -168,7 +191,7 @@ function numerosDesColis(ids) {
 function paireParNumero(numero) {
   return (
     db
-      .prepare(`SELECT * FROM paires_special p WHERE p.numero = ? AND ${EN_COURS_SQL} ORDER BY id DESC`)
+      .prepare(`SELECT * FROM paires_special p WHERE p.numero = ? AND p.lot IS NULL AND ${EN_COURS_SQL} ORDER BY id DESC`)
       .get(numero) || null
   );
 }
@@ -461,12 +484,12 @@ function retireCode(paireId) {
 function listePaires() {
   return db
     .prepare(
-      `SELECT p.id, p.numero, p.sender_name, p.code_file_id IS NOT NULL AS code, p.code_file_kind, p.seul,
+      `SELECT p.id, p.numero, p.sender_name, p.code_file_id IS NOT NULL AS code, p.code_file_kind, p.seul, p.lot,
               c.id AS colis_id, c.file_name, c.note, c.printed_at, c.price
        FROM paires_special p
        LEFT JOIN colis c ON c.id = p.colis_id
        WHERE ${EN_COURS_SQL}
-       ORDER BY p.numero`
+       ORDER BY p.lot IS NOT NULL, CASE WHEN p.lot IS NULL THEN p.numero ELSE p.id END`
     )
     .all()
     .map((l) => ({ ...l, code: Boolean(l.code), seul: Boolean(l.seul) }));
@@ -484,6 +507,9 @@ module.exports = {
   listePaires,
   apparieColis,
   apparieCode,
+  ajouteCodeDeLot,
+  pairesAvecColis,
+  codeDe,
   paireDuColis,
   getPaire,
   setCodeMessage,
