@@ -31,3 +31,9 @@ test("une etiquette couchee (La Poste / DHL) est signalee large", sansPoppler, a
   assert.ok(octets, "recadree quand meme");
   assert.equal(large, true);
 });
+
+test("une etiquette DPD Pickup couchee s'imprime sur la thermique : pas signalee", sansPoppler, async () => {
+  const { octets, large } = await recadreEtiquette(await plancheLarge("DPD Pickup - Chronopost - Relais 75014 Paris"));
+  assert.ok(octets, "recadree");
+  assert.equal(large, false);
+});

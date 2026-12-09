@@ -1,3 +1,4 @@
+const { execFileSync } = require("child_process");
 const { PDFDocument, StandardFonts, degrees, rgb } = require("pdf-lib");
 const { contentBoxes } = require("./pdfContent");
 const { chargeImprimable } = require("./pdfLisible");
@@ -280,12 +281,23 @@ async function addImagePage(out, bytes, numero = null) {
 // sinon l'encre) : l'analyse du contenu de labelRegion a pris les icones d'une
 // planche GLS pour un code-barres et n'en gardait qu'une bande. null quand il n'y a rien a
 // recadrer (deja au format, ou zone introuvable) : on garde alors l'original.
-// `large` : une etiquette plus large que haute (La Poste / DHL) -- tournee et
-// reduite pour tenir en 10x15, ses codes-barres deviennent trop fins pour la
-// thermique : elle s'imprime sur l'autre imprimante.
+// `large` : une etiquette La Poste / DHL couchee (Colissimo + DHL eRs) --
+// tournee et reduite pour tenir en 10x15, ses codes-barres deviennent trop fins
+// pour la thermique : elle s'imprime sur l'autre imprimante. Les DPD Pickup,
+// couchees aussi, s'impriment bien : seul le texte les distingue.
 const MM = 72 / 25.4;
 const ETIQUETTE_MIN = 70 * MM;
 const MARGE_ZONE = 1.5 * MM; // air autour de l'encre gardee
+
+const LA_POSTE = /colissimo|la poste/i;
+
+function textePage(bytes, i) {
+  try {
+    return execFileSync("pdftotext", ["-f", String(i + 1), "-l", String(i + 1), "-", "-"], { input: bytes, timeout: 5000 }).toString();
+  } catch {
+    return "";
+  }
+}
 
 async function zoneRendue(bytes, i, page, media) {
   const rotation = page.getRotation().angle || 0;
@@ -316,7 +328,7 @@ async function recadreEtiquette(bytes) {
       : null;
     if (box) {
       const [vueL, vueH] = pageRotation(page) % 180 ? [h, l] : [l, h];
-      if (vueL > vueH * 1.1) large = true;
+      if (vueL > vueH * 1.1 && LA_POSTE.test(textePage(lisibles, i))) large = true;
     }
     if (!box) {
       const [copie] = await out.copyPages(src, [i]);
