@@ -11,9 +11,8 @@ const { popplerDisponible } = require("../src/pdfLisible");
 const sansPoppler = { skip: !popplerDisponible() && "poppler absent" };
 
 test("une planche A4 devient une etiquette 10x15 seule", sansPoppler, async () => {
-  const { octets, large } = await recadreEtiquette(await planche());
+  const octets = await recadreEtiquette(await planche());
   assert.ok(octets, "recadree");
-  assert.equal(large, false, "debout : la thermique l'imprime");
   const doc = await PDFDocument.load(octets);
   assert.equal(doc.getPageCount(), 1);
   const [page] = doc.getPages();
@@ -23,17 +22,12 @@ test("une planche A4 devient une etiquette 10x15 seule", sansPoppler, async () =
 test("une etiquette deja au format n'est pas touchee", sansPoppler, async () => {
   const doc = await PDFDocument.create();
   doc.addPage([283, 425]).drawText("8R49853354359", { x: 20, y: 200, size: 14 });
-  assert.deepEqual(await recadreEtiquette(await doc.save()), { octets: null, large: false });
+  assert.equal(await recadreEtiquette(await doc.save()), null);
 });
 
-test("une etiquette couchee (La Poste / DHL) est signalee large", sansPoppler, async () => {
-  const { octets, large } = await recadreEtiquette(await plancheLarge());
-  assert.ok(octets, "recadree quand meme");
-  assert.equal(large, true);
-});
-
-test("une etiquette DPD Pickup couchee s'imprime sur la thermique : pas signalee", sansPoppler, async () => {
-  const { octets, large } = await recadreEtiquette(await plancheLarge("DPD Pickup - Chronopost - Relais 75014 Paris"));
+test("une etiquette couchee en haut d'un A4 est recadree aussi", sansPoppler, async () => {
+  const octets = await recadreEtiquette(await plancheLarge());
   assert.ok(octets, "recadree");
-  assert.equal(large, false);
+  const [page] = (await PDFDocument.load(octets)).getPages();
+  assert.deepEqual([page.getWidth(), page.getHeight()], [LABEL_WIDTH, LABEL_HEIGHT]);
 });

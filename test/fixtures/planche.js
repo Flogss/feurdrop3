@@ -22,14 +22,13 @@ async function planche() {
   return doc.save();
 }
 
-// A4 portrait, une etiquette couchee en haut, blanc dessous ; `texte` dit le
-// transporteur (Colissimo + DHL : a imprimer ailleurs ; DPD Pickup : non)
-async function plancheLarge(texte = "Colissimo - DHL eRs - Retoure - Wohlrabedamm 28 13629 Berlin") {
+// A4 portrait, une etiquette couchee en haut (Colissimo + DHL), blanc dessous
+async function plancheLarge() {
   const doc = await PDFDocument.create();
   const page = doc.addPage([595, 842]);
   const police = await doc.embedFont(StandardFonts.Helvetica);
   page.drawRectangle({ x: 20, y: 440, width: 555, height: 380, borderWidth: 1, borderColor: rgb(0, 0, 0) });
-  for (let i = 0; i < 10; i += 1) page.drawText(texte, { x: 40, y: 790 - i * 20, size: 14, font: police });
+  for (let i = 0; i < 10; i += 1) page.drawText("Colissimo - DHL eRs - Retoure - Wohlrabedamm 28 13629 Berlin", { x: 40, y: 790 - i * 20, size: 14, font: police });
   for (let x = 60, i = 0; x < 520; i += 1) {
     const l = (i % 3 === 0 ? 0.9 : 0.45) * MM;
     page.drawRectangle({ x, y: 500, width: l, height: 25 * MM, color: rgb(0, 0, 0) });

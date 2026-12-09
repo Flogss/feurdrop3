@@ -1,4 +1,3 @@
-const { execFileSync } = require("child_process");
 const { PDFDocument, StandardFonts, degrees, rgb } = require("pdf-lib");
 const { contentBoxes } = require("./pdfContent");
 const { chargeImprimable } = require("./pdfLisible");
@@ -281,23 +280,9 @@ async function addImagePage(out, bytes, numero = null) {
 // sinon l'encre) : l'analyse du contenu de labelRegion a pris les icones d'une
 // planche GLS pour un code-barres et n'en gardait qu'une bande. null quand il n'y a rien a
 // recadrer (deja au format, ou zone introuvable) : on garde alors l'original.
-// `large` : une etiquette La Poste / DHL couchee (Colissimo + DHL eRs) --
-// tournee et reduite pour tenir en 10x15, ses codes-barres deviennent trop fins
-// pour la thermique : elle s'imprime sur l'autre imprimante. Les DPD Pickup,
-// couchees aussi, s'impriment bien : seul le texte les distingue.
 const MM = 72 / 25.4;
 const ETIQUETTE_MIN = 70 * MM;
 const MARGE_ZONE = 1.5 * MM; // air autour de l'encre gardee
-
-const LA_POSTE = /colissimo|la poste/i;
-
-function textePage(bytes, i) {
-  try {
-    return execFileSync("pdftotext", ["-f", String(i + 1), "-l", String(i + 1), "-", "-"], { input: bytes, timeout: 5000 }).toString();
-  } catch {
-    return "";
-  }
-}
 
 async function zoneRendue(bytes, i, page, media) {
   const rotation = page.getRotation().angle || 0;
@@ -315,7 +300,6 @@ async function recadreEtiquette(bytes) {
   const { doc: src, bytes: lisibles } = await chargeImprimable(bytes);
   const out = await PDFDocument.create();
   let recadre = false;
-  let large = false;
   for (let i = 0; i < src.getPageCount(); i += 1) {
     const page = src.getPage(i);
     const media = toBox(page.getMediaBox());
@@ -326,10 +310,6 @@ async function recadreEtiquette(bytes) {
     const box = region && l * h < media.width * media.height * 0.85 && Math.min(l, h) >= ETIQUETTE_MIN
       ? { left: media.left + region.left, bottom: media.bottom + region.bottom, right: media.left + region.right, top: media.bottom + region.top }
       : null;
-    if (box) {
-      const [vueL, vueH] = pageRotation(page) % 180 ? [h, l] : [l, h];
-      if (vueL > vueH * 1.1 && LA_POSTE.test(textePage(lisibles, i))) large = true;
-    }
     if (!box) {
       const [copie] = await out.copyPages(src, [i]);
       out.addPage(copie);
@@ -348,7 +328,7 @@ async function recadreEtiquette(bytes) {
       rotate: degrees(plan.rotation),
     });
   }
-  return { octets: recadre ? Buffer.from(await out.save()) : null, large };
+  return recadre ? Buffer.from(await out.save()) : null;
 }
 
 // Assemble les etiquettes bout a bout, une par page au format de l'imprimante.
