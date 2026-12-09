@@ -441,6 +441,73 @@ document.querySelectorAll("[data-stock-form]").forEach((form) => {
 });
 
 
+// --- Acces au bot -------------------------------------------------------------
+// Qui peut envoyer ses PDF au bot sans etre dans le groupe : ceux qui lui ont
+// ecrit sans acces (« demandes », un appui les autorise) et ceux autorises.
+function ligneAccesBot(p, demande) {
+  const nom = escapeAttr(p.nom);
+  const quand = p.le ? new Date(p.le).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
+  const action = demande
+    ? `<button class="btn btn-sm btn-primary" data-bot-autorise="${escapeAttr(p.id)}" data-name="${nom}" type="button">${ico("check")}<span>Autoriser</span></button>`
+    : `<button class="btn btn-icon btn-sm btn-ghost" data-bot-retire="${escapeAttr(p.id)}" data-name="${nom}" type="button" aria-label="Retirer l'accès de ${nom}">${ico("x")}</button>`;
+  return `
+    <div class="lrow portail-row${demande ? "" : " is-actif"}">
+      ${avatar(p.nom)}
+      <div class="lrow-main">
+        <div class="lrow-title" title="${nom}">${escapeHtml(p.nom)}</div>
+        <div class="lrow-sub">${demande ? `A écrit au bot${quand ? ` le ${quand}` : ""} · pas d'accès` : `Accès donné${quand ? ` le ${quand}` : ""}`} · ${escapeHtml(p.id)}</div>
+      </div>
+      <div class="portail-actions">${action}</div>
+    </div>`;
+}
+
+function rendAccesBot(v) {
+  $("acces-bot-total").textContent = v.autorises.length ? pluriel(v.autorises.length, "personne", "personnes") : "";
+  $("acces-bot-demandes").innerHTML = v.demandes.map((p) => ligneAccesBot(p, true)).join("");
+  $("acces-bot-rows").innerHTML = v.autorises.length
+    ? v.autorises.map((p) => ligneAccesBot(p, false)).join("")
+    : vide("tag", "Personne en plus du groupe", v.demandes.length ? "" : "Demande-lui d'écrire au bot, puis recharge");
+}
+
+async function loadAccesBot() {
+  try {
+    rendAccesBot(await fetchJSON("/api/acces-bot"));
+  } catch {
+    /* la carte garde son contenu */
+  }
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-bot-autorise], [data-bot-retire]");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.botAutorise) {
+    return agir(b, async () => rendAccesBot(await postJSON("/api/acces-bot", { id: d.botAutorise })), {
+      succes: `${d.name} peut envoyer ses PDF au bot`,
+    });
+  }
+  const ok = await confirmer({
+    titre: `Retirer l'accès de ${d.name} ?`,
+    message: "Le bot refusera ses fichiers, sauf s'il est membre du groupe de travail.",
+    action: "Retirer",
+    danger: true,
+  });
+  if (!ok) return;
+  agir(b, async () => rendAccesBot(await fetchJSON(`/api/acces-bot/${encodeURIComponent(d.botRetire)}`, { method: "DELETE" })), {
+    succes: `Accès de ${d.name} retiré`,
+  });
+});
+
+$("acces-bot-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const champ = $("acces-bot-id");
+  const id = champ.value.trim();
+  agir(e.submitter || e.currentTarget.querySelector("button"), async () => {
+    rendAccesBot(await postJSON("/api/acces-bot", { id }));
+    champ.value = "";
+  }, { succes: "Identifiant autorisé" });
+});
+
 // --- Connexion : cet appareil, les autres ----------------------------------------
 // La session de cet appareil expire 72 h apres la connexion, quoi qu'il
 // arrive ; « Déconnecter tous les appareils » ferme toutes les sessions cote

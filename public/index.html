@@ -603,6 +603,22 @@
 
           <article class="card">
             <header class="card-head">
+              <h2>Accès au bot</h2>
+              <span class="card-meta" id="acces-bot-total"></span>
+            </header>
+            <p class="hint portail-hint">Pour qu'une personne puisse envoyer ses PDF au bot : elle lui écrit d'abord un message sur Telegram, puis elle apparaît ici. Appuie sur « Autoriser ». Les membres du groupe de travail ont déjà accès.</p>
+            <div id="acces-bot-demandes" class="list"></div>
+            <div id="acces-bot-rows" class="list"></div>
+            <form id="acces-bot-form" class="add-form">
+              <input class="field" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,14}" title="L'identifiant Telegram, pas le numéro de téléphone" id="acces-bot-id" placeholder="Ou son identifiant Telegram (pas son téléphone)" required />
+              <button type="submit" class="btn btn-secondary">
+                <svg class="icon"><use href="#i-plus"/></svg><span>Autoriser cet identifiant</span>
+              </button>
+            </form>
+          </article>
+
+          <article class="card">
+            <header class="card-head">
               <h2>Prix par expéditeur</h2>
               <span class="price-legend"><i class="dot dot-normal"></i>Normal <i class="dot dot-lit"></i>LIT <i class="dot dot-bj"></i>BJ <i class="dot dot-kg"></i>€/kg</span>
             </header>

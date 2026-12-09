@@ -122,6 +122,8 @@ test("acces depuis l'app : un refuse apparait dans les demandes, un appui l'auto
   retireBot("334");
   assert.equal(lisAccesBot().autorises.length, 0);
   assert.throws(() => autoriseBot("abc"), /invalide/);
+  assert.throws(() => autoriseBot("0612345678"), /pas le numéro de téléphone/);
+  assert.throws(() => autoriseBot("+33612345678"), /invalide/);
 });
 
 test("un PDF « label_<uuid>_… » : un code de locker par page dans special, aucun colis", async () => {

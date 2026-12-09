@@ -44,7 +44,8 @@ function noteDemande(from) {
 
 function autoriseBot(idBrut, nomBrut) {
   const id = String(idBrut ?? "").trim();
-  if (!/^\d{1,15}$/.test(id)) throw new Error("Identifiant Telegram invalide (des chiffres seulement)");
+  // un identifiant ne commence jamais par 0 ni par + : c'est alors un numero de telephone
+  if (!/^[1-9]\d{0,14}$/.test(id)) throw new Error("Identifiant Telegram invalide : pas le numéro de téléphone, le nombre qui apparaît quand la personne écrit au bot");
   const v = lisAccesBot();
   const demande = v.demandes.find((d) => d.id === id);
   const nom = String(nomBrut || demande?.nom || "").trim().slice(0, 60) || `#${id}`;
