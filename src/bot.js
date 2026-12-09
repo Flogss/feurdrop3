@@ -50,7 +50,7 @@ const {
 } = require("./db");
 const { renderStatsImage } = require("./statsImage");
 const { detectCarrier, CARRIERS, parseCarrier, carrierLabel, deriveRules } = require("./carrier");
-const { mergeLabels, recadreEtiquette } = require("./printer");
+const { mergeLabels } = require("./printer");
 const { buildRoll } = require("./rollPrinter");
 const { delaiDemande } = require("./throttle");
 const {
@@ -1252,43 +1252,19 @@ function reposeBoutonsDecoupes(bot) {
   if (lignes.length) console.log(`[bot] boutons reposes sur ${lignes.length} etiquette(s) decoupee(s)`);
 }
 
-// Les octets d'un PDF de colis recadre sur son etiquette, ou null (deja au
-// format, pas un PDF, LIT -- l'imprimante a rouleau recadre elle-meme --, ou
-// une erreur : la copie identique part alors, rien n'est perdu).
-async function pdfRecadre(bot, colisCree) {
-  // addColis ne rend qu'une partie de la ligne : le fichier est en base
-  const colis = getColisById(colisCree.id) || colisCree;
-  if (colis.file_kind !== "pdf" || colis.type === "lit" || !colis.file_id) return null;
-  try {
-    return await recadreEtiquette(await telechargeFichier(bot, colis.file_id));
-  } catch (err) {
-    console.error(`[bot] recadrage du colis #${colis.id} impossible :`, err.message);
-    return null;
-  }
-}
-
 // Republie le fichier d'un colis dans son topic, avec ses boutons. Si la copie
 // echoue : poste directement dans le groupe, le colis reste sur l'original
 // (c'est deja le bon topic) ; envoye en prive, il reste compte sur le fichier
 // d'origine et la copie sera reessayee (traiteArrivee).
 async function republieColis(bot, msg, colis, topic, { direct, reprise }) {
   const clavier = aDesBoutons(colis) ? boutonsDe(getColisById(colis.id)) : null;
-  const options = { message_thread_id: topic, ...(clavier ? { reply_markup: clavier } : {}) };
-  // une planche A4 (etiquette + instructions, moitie vide) part recadree en
-  // 10x15 ; tout le reste, et le moindre souci, en copie identique
-  const recadre = await pdfRecadre(bot, colis);
   let copie;
   try {
-    copie = await ecritureGroupe(
-      () =>
-        recadre
-          ? bot.sendDocument(
-              AUTO_GROUP_CHAT_ID,
-              recadre,
-              { ...options, ...(msg.caption ? { caption: msg.caption, caption_entities: msg.caption_entities } : {}) },
-              { filename: msg.document?.file_name || "etiquette.pdf", contentType: "application/pdf" }
-            )
-          : bot.copyMessage(AUTO_GROUP_CHAT_ID, msg.chat.id, msg.message_id, options),
+    copie = await ecritureGroupe(() =>
+      bot.copyMessage(AUTO_GROUP_CHAT_ID, msg.chat.id, msg.message_id, {
+        message_thread_id: topic,
+        ...(clavier ? { reply_markup: clavier } : {}),
+      }),
       { envoi: true }
     );
   } catch (err) {
@@ -1298,8 +1274,7 @@ async function republieColis(bot, msg, colis, topic, { direct, reprise }) {
     return { colis, erreur: err };
   }
 
-  // l'impression part du fichier republie : le recadre, pas la planche
-  setColisMessage(colis.id, AUTO_GROUP_CHAT_ID, copie.message_id, recadre ? copie.document?.file_id : null);
+  setColisMessage(colis.id, AUTO_GROUP_CHAT_ID, copie.message_id);
   if (clavier) retiensBoutons(AUTO_GROUP_CHAT_ID, copie.message_id, clavier);
   if (direct) planifieEffacement(msg, copie.message_id, { colisId: colis.id });
   if (!direct) queueReaction(bot, msg.chat.id, msg.message_id, REACTION_RECEIVED);

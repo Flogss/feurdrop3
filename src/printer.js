@@ -1,7 +1,6 @@
 const { PDFDocument, StandardFonts, degrees, rgb } = require("pdf-lib");
 const { contentBoxes } = require("./pdfContent");
 const { chargeImprimable } = require("./pdfLisible");
-const { coupeRendu, rasterInkBox } = require("./rasterInk");
 
 // Imprimante MUNBYN thermique 4x6 pouces = 101,6 x 152,4 mm.
 // En points PDF (1 pt = 1/72 pouce) : 288 x 432. En generant des pages
@@ -85,17 +84,8 @@ function autoCropBox(page, media) {
 // autour. Trois sources, de la plus fiable a la plus deduite : la TrimBox /
 // ArtBox declaree par le PDF, sinon l'image de l'etiquette reperee dans le
 // contenu, sinon la page entiere.
-// Une page deja au format d'une etiquette (10 x 15, 4 x 6) est l'etiquette :
-// rien a y chercher. Sans ce garde-fou, une etiquette deja recadree se
-// faisait recadrer une seconde fois sur un de ses pavés.
-function auFormatEtiquette(media) {
-  const [petit, grand] = [Math.min(media.width, media.height), Math.max(media.width, media.height)];
-  return Math.abs(petit / LABEL_WIDTH - 1) < 0.08 && Math.abs(grand / LABEL_HEIGHT - 1) < 0.08;
-}
-
 function usableBox(page) {
   const media = toBox(page.getMediaBox());
-  if (auFormatEtiquette(media)) return media;
 
   for (const getter of ["getTrimBox", "getArtBox", "getBleedBox", "getCropBox"]) {
     try {
@@ -274,63 +264,6 @@ async function addImagePage(out, bytes, numero = null) {
   return 1;
 }
 
-// Une feuille ou trone une etiquette (instructions a cote, blanc dessous) :
-// la meme etiquette seule, au format de l'imprimante, comme decoupee aux
-// ciseaux -- ce que le bot republie. La zone vient du rendu seul (coupeRendu,
-// sinon l'encre) : l'analyse du contenu de labelRegion a pris les icones d'une
-// planche GLS pour un code-barres et n'en gardait qu'une bande. null quand il n'y a rien a
-// recadrer (deja au format, ou zone introuvable) : on garde alors l'original.
-const MM = 72 / 25.4;
-const ETIQUETTE_MIN = 70 * MM;
-const MARGE_ZONE = 1.5 * MM; // air autour de l'encre gardee
-
-async function zoneRendue(bytes, i, page, media) {
-  const rotation = page.getRotation().angle || 0;
-  const z = (await coupeRendu(bytes, i, { rotation })) || (await rasterInkBox(bytes, i, { rotation }));
-  if (!z) return null;
-  return {
-    left: Math.max(0, z.left - MARGE_ZONE),
-    bottom: Math.max(0, z.bottom - MARGE_ZONE),
-    right: Math.min(media.width, z.right + MARGE_ZONE),
-    top: Math.min(media.height, z.top + MARGE_ZONE),
-  };
-}
-
-async function recadreEtiquette(bytes) {
-  const { doc: src, bytes: lisibles } = await chargeImprimable(bytes);
-  const out = await PDFDocument.create();
-  let recadre = false;
-  for (let i = 0; i < src.getPageCount(); i += 1) {
-    const page = src.getPage(i);
-    const media = toBox(page.getMediaBox());
-    const region = auFormatEtiquette(media) ? null : await zoneRendue(lisibles, i, page, media).catch(() => null);
-    const [l, h] = region ? [region.right - region.left, region.top - region.bottom] : [0, 0];
-    // moins de 85 % de la feuille : il y a vraiment quelque chose a retirer ;
-    // moins de 7 cm de cote : ce n'est pas une etiquette, on ne coupe pas
-    const box = region && l * h < media.width * media.height * 0.85 && Math.min(l, h) >= ETIQUETTE_MIN
-      ? { left: media.left + region.left, bottom: media.bottom + region.bottom, right: media.left + region.right, top: media.bottom + region.top }
-      : null;
-    if (!box) {
-      const [copie] = await out.copyPages(src, [i]);
-      out.addPage(copie);
-      continue;
-    }
-    recadre = true;
-    const largeur = box.right - box.left;
-    const hauteur = box.top - box.bottom;
-    const plan = planPlacement(largeur, hauteur, pageRotation(page));
-    const embedded = await out.embedPage(page, box);
-    out.addPage([LABEL_WIDTH, LABEL_HEIGHT]).drawPage(embedded, {
-      x: plan.x,
-      y: plan.y,
-      width: plan.scaledW,
-      height: plan.scaledH,
-      rotate: degrees(plan.rotation),
-    });
-  }
-  return recadre ? Buffer.from(await out.save()) : null;
-}
-
 // Assemble les etiquettes bout a bout, une par page au format de l'imprimante.
 // `labels` : [{ bytes, kind: "pdf" | "image", label, numero? }]. `numero` est
 // celui d'un special : il s'imprime en petit en bas a droite. Renvoie le PDF final et
@@ -360,4 +293,4 @@ async function mergeLabels(labels) {
   return { pdf: Buffer.from(await out.save()), pages, failed };
 }
 
-module.exports = { mergeLabels, recadreEtiquette, planPlacement, LABEL_WIDTH, LABEL_HEIGHT };
+module.exports = { mergeLabels, planPlacement, LABEL_WIDTH, LABEL_HEIGHT };

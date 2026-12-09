@@ -79,22 +79,6 @@ test("en prive, un PDF legende « MET ylui » part dans special", async () => {
   assert.equal(colis().type, "special");
 });
 
-test("une planche A4 recue est republiee recadree, et c'est elle qui s'imprime", { skip: !require("../src/pdfLisible").popplerDisponible() && "poppler absent" }, async () => {
-  const { PDFDocument } = require("pdf-lib");
-  faux.fichier("PLANCHE", await require("./fixtures/planche").planche());
-  const envoi = fichierPrive(ADMIN);
-  envoi.message.document.file_id = "PLANCHE";
-  envoi.message.document.file_name = "ER100037937300.PDF";
-  faux.livre(envoi);
-  const colis = () => db.db.prepare("SELECT * FROM colis WHERE file_name = 'ER100037937300.PDF'").get();
-  assert.ok(await faux.attends(() => colis()?.message_id, 8000), "republie");
-  const publie = faux.appelsDe("sendDocument").find((a) => a.params._fichiers?.document?.nom === "ER100037937300.PDF");
-  assert.ok(publie, "envoye recadre, pas copie");
-  const [page] = (await PDFDocument.load(publie.params._fichiers.document.octets)).getPages();
-  assert.deepEqual([page.getWidth(), page.getHeight()], [288, 432]);
-  assert.match(colis().file_id, /^DOC\d+$/, "l'impression part du fichier recadre");
-});
-
 test("passe pas : la photo (et sa description) puis le message partent au destinataire, aucun colis", async () => {
   const { reglePassePas, lisPassePas } = require("../src/bot/passePas");
   assert.throws(() => reglePassePas({ expediteur: "444", destinataire: "444" }), /différentes/);

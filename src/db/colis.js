@@ -162,9 +162,8 @@ function setColisType(id, type) {
 
 // Un colis deplace change de message : /del et les boutons doivent agir sur le
 // nouveau, pas sur celui qui vient d'etre efface.
-// `fileId` : le fichier republie n'est plus celui recu (PDF recadre, voir bot.js)
-function setColisMessage(id, chatId, messageId, fileId = null) {
-  db.prepare("UPDATE colis SET chat_id = ?, message_id = ?, file_id = COALESCE(?, file_id) WHERE id = ?").run(chatId, messageId, fileId, id);
+function setColisMessage(id, chatId, messageId) {
+  db.prepare("UPDATE colis SET chat_id = ?, message_id = ? WHERE id = ?").run(chatId, messageId, id);
   return db.prepare("SELECT * FROM colis WHERE id = ?").get(id);
 }
 
