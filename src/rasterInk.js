@@ -203,7 +203,9 @@ async function rasterInkBox(bytes, pageIndex, { rotation = 0 } = {}) {
 // que s'il est separe par une vraie gouttiere ET qu'il ne porte aucun
 // code-barres, alors que l'autre en porte.
 const MM_PX = DPI / 25.4;
-const GOUTTIERE_PX = Math.round(6 * MM_PX);
+// entre une etiquette et ses instructions : 26 a 44 mm sur les planches vues ;
+// un blanc plus etroit est interieur a l'etiquette, on n'y coupe pas
+const GOUTTIERE_PX = Math.round(15 * MM_PX);
 const MORCEAU_MIN_PX = Math.round(35 * MM_PX);
 const BARRE_MAX_PX = Math.round(1.5 * MM_PX);
 const BARRE_HAUTEUR_PX = Math.round(6 * MM_PX);
@@ -308,8 +310,10 @@ async function coupeRendu(bytes, pageIndex, { rotation = 0 } = {}) {
     const taille = (z) => (axe === "x" ? z.x1 - z.x0 : z.y1 - z.y0);
     const sAvant = scoreCodeBarres(image, avant.x0, avant.x1, avant.y0, avant.y1);
     const sApres = scoreCodeBarres(image, apres.x0, apres.x1, apres.y0, apres.y1);
-    if (sAvant >= BARRES_CODE && sApres < 3 && taille(apres) >= MORCEAU_MIN_PX) zone = avant;
-    else if (sApres >= BARRES_CODE && sAvant < 3 && taille(avant) >= MORCEAU_MIN_PX) zone = apres;
+    // l'autre cote peut marquer un peu (QR code, icones d'instructions GLS : 3)
+    // sans porter de code-barres (12 et plus)
+    if (sAvant >= BARRES_CODE && sApres < BARRES_CODE / 2 && taille(apres) >= MORCEAU_MIN_PX) zone = avant;
+    else if (sApres >= BARRES_CODE && sAvant < BARRES_CODE / 2 && taille(avant) >= MORCEAU_MIN_PX) zone = apres;
     else continue;
     coupe = true;
   }

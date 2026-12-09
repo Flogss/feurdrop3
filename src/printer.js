@@ -1,7 +1,7 @@
 const { PDFDocument, StandardFonts, degrees, rgb } = require("pdf-lib");
 const { contentBoxes } = require("./pdfContent");
 const { chargeImprimable } = require("./pdfLisible");
-const { labelRegion } = require("./labelRegion");
+const { coupeRendu, rasterInkBox } = require("./rasterInk");
 
 // Imprimante MUNBYN thermique 4x6 pouces = 101,6 x 152,4 mm.
 // En points PDF (1 pt = 1/72 pouce) : 288 x 432. En generant des pages
@@ -276,12 +276,29 @@ async function addImagePage(out, bytes, numero = null) {
 
 // Une feuille ou trone une etiquette (instructions a cote, blanc dessous) :
 // la meme etiquette seule, au format de l'imprimante, comme decoupee aux
-// ciseaux -- ce que le bot republie. La zone vient de labelRegion, qui ne jette
-// jamais un morceau portant un code-barres. null quand il n'y a rien a
+// ciseaux -- ce que le bot republie. La zone vient du rendu seul (coupeRendu,
+// sinon l'encre) : l'analyse du contenu de labelRegion a pris les icones d'une
+// planche GLS pour un code-barres et n'en gardait qu'une bande. null quand il n'y a rien a
 // recadrer (deja au format, ou zone introuvable) : on garde alors l'original.
 // `large` : une etiquette plus large que haute (La Poste / DHL) -- tournee et
 // reduite pour tenir en 10x15, ses codes-barres deviennent trop fins pour la
 // thermique : elle s'imprime sur l'autre imprimante.
+const MM = 72 / 25.4;
+const ETIQUETTE_MIN = 70 * MM;
+const MARGE_ZONE = 1.5 * MM; // air autour de l'encre gardee
+
+async function zoneRendue(bytes, i, page, media) {
+  const rotation = page.getRotation().angle || 0;
+  const z = (await coupeRendu(bytes, i, { rotation })) || (await rasterInkBox(bytes, i, { rotation }));
+  if (!z) return null;
+  return {
+    left: Math.max(0, z.left - MARGE_ZONE),
+    bottom: Math.max(0, z.bottom - MARGE_ZONE),
+    right: Math.min(media.width, z.right + MARGE_ZONE),
+    top: Math.min(media.height, z.top + MARGE_ZONE),
+  };
+}
+
 async function recadreEtiquette(bytes) {
   const { doc: src, bytes: lisibles } = await chargeImprimable(bytes);
   const out = await PDFDocument.create();
@@ -290,17 +307,17 @@ async function recadreEtiquette(bytes) {
   for (let i = 0; i < src.getPageCount(); i += 1) {
     const page = src.getPage(i);
     const media = toBox(page.getMediaBox());
-    const region = auFormatEtiquette(media) ? null : await labelRegion(lisibles, i).catch(() => null);
-    const aire = region ? (region.right - region.left) * (region.top - region.bottom) : Infinity;
-    if (region) {
-      const [l, h] = [region.right - region.left, region.top - region.bottom];
+    const region = auFormatEtiquette(media) ? null : await zoneRendue(lisibles, i, page, media).catch(() => null);
+    const [l, h] = region ? [region.right - region.left, region.top - region.bottom] : [0, 0];
+    // moins de 85 % de la feuille : il y a vraiment quelque chose a retirer ;
+    // moins de 7 cm de cote : ce n'est pas une etiquette, on ne coupe pas
+    const box = region && l * h < media.width * media.height * 0.85 && Math.min(l, h) >= ETIQUETTE_MIN
+      ? { left: media.left + region.left, bottom: media.bottom + region.bottom, right: media.left + region.right, top: media.bottom + region.top }
+      : null;
+    if (box) {
       const [vueL, vueH] = pageRotation(page) % 180 ? [h, l] : [l, h];
       if (vueL > vueH * 1.1) large = true;
     }
-    // moins de 85 % de la feuille : il y a vraiment quelque chose a retirer
-    const box = region && aire < media.width * media.height * 0.85
-      ? { left: media.left + region.left, bottom: media.bottom + region.bottom, right: media.left + region.right, top: media.bottom + region.top }
-      : null;
     if (!box) {
       const [copie] = await out.copyPages(src, [i]);
       out.addPage(copie);
