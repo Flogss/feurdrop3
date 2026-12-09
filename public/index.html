@@ -619,6 +619,21 @@
 
           <article class="card">
             <header class="card-head">
+              <h2>Passe pas</h2>
+              <span class="card-meta" id="passe-pas-etat"></span>
+            </header>
+            <p class="hint portail-hint">Tout ce que la première personne envoie au bot (une photo avec ou sans description, puis ses messages) est envoyé aussitôt à la deuxième. Ce ne sont jamais des colis. Les deux doivent avoir écrit au bot au moins une fois.</p>
+            <form id="passe-pas-form" class="add-form">
+              <label class="setting-sub" for="passe-pas-expediteur">Qui envoie (passe pas)</label>
+              <select class="field" id="passe-pas-expediteur"></select>
+              <label class="setting-sub" for="passe-pas-destinataire">Qui reçoit (passe pas recevoir)</label>
+              <select class="field" id="passe-pas-destinataire"></select>
+              <button type="submit" class="btn btn-secondary"><span>Enregistrer</span></button>
+            </form>
+          </article>
+
+          <article class="card">
+            <header class="card-head">
               <h2>Prix par expéditeur</h2>
               <span class="price-legend"><i class="dot dot-normal"></i>Normal <i class="dot dot-lit"></i>LIT <i class="dot dot-bj"></i>BJ <i class="dot dot-kg"></i>€/kg</span>
             </header>

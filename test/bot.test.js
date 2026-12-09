@@ -95,6 +95,35 @@ test("une planche A4 recue est republiee recadree, et c'est elle qui s'imprime",
   assert.match(colis().file_id, /^DOC\d+$/, "l'impression part du fichier recadre");
 });
 
+test("passe pas : la photo (et sa description) puis le message partent au destinataire, aucun colis", async () => {
+  const { reglePassePas, lisPassePas } = require("../src/bot/passePas");
+  assert.throws(() => reglePassePas({ expediteur: "444", destinataire: "444" }), /différentes/);
+  reglePassePas({ expediteur: "444", destinataire: "555" });
+  assert.deepEqual(lisPassePas().destinataire, { id: "555", nom: "#555" });
+  const colisAvant = db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n;
+  const copiesVers555 = () => faux.appelsDe("copyMessage").filter((a) => Number(a.params.chat_id) === 555);
+  const prive = (extra) => ({
+    message: { message_id: numero++, from: { id: 444, first_name: "Passe" }, chat: { id: 444, type: "private" }, date: maintenant(), ...extra },
+  });
+
+  const photo = prive({ photo: [{ file_id: "PH1", file_unique_id: "UPH1", width: 90, height: 90 }], caption: "le colis du 3" });
+  faux.livre(photo);
+  assert.ok(await faux.attends(() => copiesVers555().length === 1), "photo transmise");
+  assert.equal(Number(copiesVers555()[0].params.from_chat_id), 444);
+  assert.equal(Number(copiesVers555()[0].params.message_id), photo.message.message_id);
+
+  faux.livre(prive({ text: "il est devant la porte" }));
+  assert.ok(await faux.attends(() => copiesVers555().length === 2), "message transmis");
+  faux.livre(prive({ text: "/start" }));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(copiesVers555().length, 2, "une commande n'est pas transmise");
+  assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n, colisAvant, "pas un colis");
+  assert.equal(arriveesDe(444), 0);
+  const { personnesConnues } = require("../src/bot/passePas");
+  assert.ok(personnesConnues().some((p) => p.id === "444" && p.nom === "Passe"), "l'expediteur est dans la liste du site");
+  reglePassePas({});
+});
+
 test("acces depuis l'app : un refuse apparait dans les demandes, un appui l'autorise", async () => {
   const { lisAccesBot, autoriseBot, retireBot } = require("../src/bot/accesBot");
   faux.livre(fichierPrive(334));

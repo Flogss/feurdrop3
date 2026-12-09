@@ -508,6 +508,46 @@ $("acces-bot-form").addEventListener("submit", (e) => {
   }, { succes: "Identifiant autorisé" });
 });
 
+// --- Passe pas ------------------------------------------------------------------
+// Qui envoie, qui recoit : parmi les personnes qui ont ecrit au bot.
+function optionsPassePas(personnes, choisi) {
+  const liste = [...personnes];
+  if (choisi && !liste.some((p) => p.id === choisi.id)) liste.push(choisi);
+  return (
+    `<option value="">Personne</option>` +
+    liste.map((p) => `<option value="${escapeAttr(p.id)}"${choisi?.id === p.id ? " selected" : ""}>${escapeHtml(p.nom)} · ${escapeHtml(p.id)}</option>`).join("")
+  );
+}
+
+function rendPassePas(v) {
+  $("passe-pas-expediteur").innerHTML = optionsPassePas(v.personnes || [], v.expediteur);
+  $("passe-pas-destinataire").innerHTML = optionsPassePas(v.personnes || [], v.destinataire);
+  $("passe-pas-etat").textContent = v.expediteur && v.destinataire ? "Actif" : "";
+}
+
+let passePasPersonnes = [];
+async function loadPassePas() {
+  // pas pendant qu'on choisit : le rafraichissement remettrait l'ancien choix
+  if ($("passe-pas-form").contains(document.activeElement)) return;
+  try {
+    const v = await fetchJSON("/api/passe-pas");
+    passePasPersonnes = v.personnes || [];
+    rendPassePas(v);
+  } catch {
+    /* la carte garde son contenu */
+  }
+}
+
+$("passe-pas-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const corps = { expediteur: $("passe-pas-expediteur").value, destinataire: $("passe-pas-destinataire").value };
+  agir(e.submitter || e.currentTarget.querySelector("button"), async () => {
+    const v = await fetchJSON("/api/passe-pas", { method: "PUT", body: JSON.stringify(corps), headers: { "Content-Type": "application/json" } });
+    rendPassePas({ ...v, personnes: passePasPersonnes });
+    return v.expediteur && v.destinataire ? `Passe pas : ${v.expediteur.nom} → ${v.destinataire.nom}` : "Passe pas désactivé";
+  }, { succes: (texte) => texte });
+});
+
 // --- Connexion : cet appareil, les autres ----------------------------------------
 // La session de cet appareil expire 72 h apres la connexion, quoi qu'il
 // arrive ; « Déconnecter tous les appareils » ferme toutes les sessions cote

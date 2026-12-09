@@ -70,6 +70,7 @@ const {
 const { getPublicKey, sendToAll, countSubscriptions, notifyTourStart, notifyTourEnd, euro } = require("../push");
 const { refreshGroupStats } = require("../bot");
 const { lisAccesBot, autoriseBot, retireBot } = require("../bot/accesBot");
+const { lisPassePas, reglePassePas, personnesConnues } = require("../bot/passePas");
 const { creePortail, retirePortail, infoPortail } = require("../portail");
 const { aujourdhuiParis } = require("../dates");
 
@@ -378,6 +379,17 @@ router.post("/acces-bot", (req, res) => {
   }
 });
 router.delete("/acces-bot/:id", (req, res) => res.json(retireBot(req.params.id)));
+
+// « Passe pas » : qui envoie, qui recoit (voir bot/passePas.js). La liste des
+// personnes possibles est celle de l'acces au bot.
+router.get("/passe-pas", (req, res) => res.json({ ...lisPassePas(), personnes: personnesConnues() }));
+router.put("/passe-pas", (req, res) => {
+  try {
+    res.json(reglePassePas({ expediteur: req.body?.expediteur, destinataire: req.body?.destinataire }));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
 
 router.get("/colis", (req, res) => {
   const status = req.query.status === "dropped" ? "dropped" : "pending";

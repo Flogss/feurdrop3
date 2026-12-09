@@ -15,9 +15,12 @@ function lisAccesBot() {
     return {
       autorises: Array.isArray(v?.autorises) ? v.autorises : [],
       demandes: Array.isArray(v?.demandes) ? v.demandes : [],
+      // tous ceux qui ont ecrit au bot en prive, acces ou pas : la liste du
+      // « passe pas » (bot/passePas.js)
+      vus: Array.isArray(v?.vus) ? v.vus : [],
     };
   } catch {
-    return { autorises: [], demandes: [] };
+    return { autorises: [], demandes: [], vus: [] };
   }
 }
 
@@ -39,6 +42,17 @@ function noteDemande(from) {
   const v = lisAccesBot();
   if (v.autorises.some((p) => p.id === id)) return;
   v.demandes = [{ id, nom: nomDe(from), le: new Date().toISOString() }, ...v.demandes.filter((d) => d.id !== id)].slice(0, MAX_DEMANDES);
+  ecris(v);
+}
+
+// quelqu'un ecrit au bot en prive : retenu une fois (une ecriture par
+// nouvelle personne, pas par message)
+function noteVu(from) {
+  if (!from?.id || from.is_bot) return;
+  const id = String(from.id);
+  const v = lisAccesBot();
+  if (v.vus.some((p) => p.id === id)) return;
+  v.vus = [{ id, nom: nomDe(from), le: new Date().toISOString() }, ...v.vus].slice(0, 50);
   ecris(v);
 }
 
@@ -67,4 +81,4 @@ function retireBot(idBrut) {
   return v;
 }
 
-module.exports = { lisAccesBot, estAutoriseBot, noteDemande, autoriseBot, retireBot };
+module.exports = { lisAccesBot, estAutoriseBot, noteDemande, noteVu, autoriseBot, retireBot };

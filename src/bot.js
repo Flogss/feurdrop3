@@ -73,7 +73,8 @@ const {
 } = require("./specials");
 const { notifyNewColis } = require("./push");
 const { classifyFile } = require("./classify");
-const { noteDemande } = require("./bot/accesBot");
+const { noteDemande, noteVu } = require("./bot/accesBot");
+const { estPassePas, transmetPassePas } = require("./bot/passePas");
 const { acteurs } = require("./bot/acces");
 const {
   DEBOUNCE_MS,
@@ -244,6 +245,8 @@ function startBot() {
   bot.on("polling_error", (err) => console.error("[bot] polling_error", err.message));
 
   const handleIncoming = (msg) => {
+    // la personne « passe pas » : ses messages sont recopies, pas comptes
+    if (estPassePas(msg)) return;
     const attachment = colisAttachment(msg);
     if (!attachment) return;
     // un inconnu en prive n'entre pas : rien n'est compte, republie ni imprime
@@ -277,11 +280,19 @@ function startBot() {
   };
 
   bot.on("message", handleIncoming);
+  // « Passe pas » (bot/passePas.js) : photo, description et messages qui
+  // suivent partent tels quels a la personne choisie sur le site ; un 👍 dit
+  // que c'est passe
+  bot.on("message", async (msg) => {
+    if (msg.chat.type === "private") noteVu(msg.from);
+    if (!estPassePas(msg)) return;
+    if (await transmetPassePas(bot, msg)) queueReaction(bot, msg.chat.id, msg.message_id, REACTION_RECEIVED);
+  });
   // La liste du jour (« 📋 Mes drops du jour ») et l'annonce du PDF
   // (« 📄 Nouveau PDF ! ») arrivent en texte, transferees au bot en prive :
   // elles disent comment decouper le PDF qui suit (voir bot/listeDrops.js).
   bot.on("message", (msg) => {
-    if (msg.chat.type !== "private" || colisAttachment(msg)) return;
+    if (msg.chat.type !== "private" || colisAttachment(msg) || estPassePas(msg)) return;
     const texte = msg.text || "";
     if (texte.startsWith("/") || !/Mes drops du jour|Nouveau PDF/i.test(texte)) return;
     selonAcces(bot, msg, () => recoitTexteDrops(bot, msg, texte));
