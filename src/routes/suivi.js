@@ -46,7 +46,7 @@ router.post("/recheck", routeAsync(async (req, res) => {
   const wanted = Array.isArray(req.body?.milestones) ? req.body.milestones : [];
   try {
     const numbers = store.numbersToRecheck(wanted);
-    if (numbers.length === 0) return fail(res, new Error("aucun numero dans ces categories"));
+    if (numbers.length === 0) return fail(res, new Error("aucun numéro à revérifier : ceux de cette catégorie n'ont pas bougé depuis une semaine ou plus"));
     const limit = Number(req.body?.limit) || 0;
     res.json(await engine.startCheck({
       numbers: limit > 0 ? numbers.slice(0, limit) : numbers,

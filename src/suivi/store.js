@@ -166,6 +166,11 @@ function byLabel(label, { limit = 200, offset = 0 } = {}) {
 // bougera plus, le redemander gaspille le quota.
 const RECHECKABLE = ["pending", "info_received", "in_transit", "out_for_delivery"];
 
+// Un suivi sans nouvel evenement depuis une semaine ne bougera plus : on ne le
+// redemande pas. Sans date d'evenement, on ne sait pas : il reste.
+const FIGE_MS = 7 * 24 * 3600 * 1000;
+const PAS_FIGE = "(event_ts IS NULL OR event_ts >= ?)";
+
 // Combien de numeros sont reinterrogeables, par categorie.
 function recheckable() {
   if (!isReady()) return [];
@@ -174,10 +179,10 @@ function recheckable() {
     .prepare(
       `${LATEST}
        SELECT milestone, COUNT(*) AS count, MIN(rank) AS rank
-       FROM latest WHERE rn = 1 AND milestone IN (${marks})
+       FROM latest WHERE rn = 1 AND milestone IN (${marks}) AND ${PAS_FIGE}
        GROUP BY milestone ORDER BY rank`
     )
-    .all(...RECHECKABLE)
+    .all(...RECHECKABLE, Date.now() - FIGE_MS)
     .map(decorate);
 }
 
@@ -192,10 +197,10 @@ function numbersToRecheck(milestones) {
     .prepare(
       `${LATEST}
        SELECT tracking_number FROM latest
-       WHERE rn = 1 AND milestone IN (${marks})
+       WHERE rn = 1 AND milestone IN (${marks}) AND ${PAS_FIGE}
        ORDER BY COALESCE(event_ts, 0) ASC`
     )
-    .all(...wanted)
+    .all(...wanted, Date.now() - FIGE_MS)
     .map((r) => r.tracking_number);
 }
 
