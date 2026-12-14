@@ -235,7 +235,27 @@ function live({ since = 0 } = {}) {
   };
 }
 
+const SUIVANTS_MAX = 300000;
+
+// Les `nombre` numeros qui suivent `depart` (lui exclu) : 8R50386690036 + 3
+// donne ...037, ...038, ...039. Seule la suite de chiffres finale avance, a
+// longueur fixe ; on s'arrete avant qu'elle deborde.
+function suivants(depart, nombre) {
+  const m = /^(.*?)(\d+)$/.exec(String(depart || "").replace(/\s+/g, "").toUpperCase());
+  if (!m) return [];
+  const [, prefixe, chiffres] = m;
+  const n = Math.min(SUIVANTS_MAX, Math.floor(Number(nombre) || 0));
+  const fin = 10n ** BigInt(chiffres.length);
+  const numeros = [];
+  for (let v = BigInt(chiffres) + 1n; numeros.length < n && v < fin; v++) {
+    numeros.push(prefixe + v.toString().padStart(chiffres.length, "0"));
+  }
+  return numeros;
+}
+
 module.exports = {
+  suivants,
+  SUIVANTS_MAX,
   startCheck,
   cancel,
   live,

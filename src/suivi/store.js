@@ -95,6 +95,48 @@ const LATEST = `
   )
 `;
 
+// Sur des centaines de milliers de numeros, LATEST prend des secondes : il est
+// calcule une fois dans une table temporaire (propre a cette connexion, le
+// fichier du bot n'est pas touche), refaite seulement quand la base a change.
+let cache = { cle: null, total: 0 };
+
+function cleVersion() {
+  const v = db
+    .prepare(
+      `SELECT (SELECT MAX(rowid) FROM job_results) AS r,
+              (SELECT COUNT(*) FROM jobs) AS j,
+              (SELECT COALESCE(SUM(checked), 0) FROM jobs) AS c`
+    )
+    .get();
+  return `${v.r}:${v.j}:${v.c}`;
+}
+
+function derniers() {
+  const cle = cleVersion();
+  if (cle === cache.cle) return;
+  db.exec("BEGIN");
+  try {
+    db.exec(`DROP TABLE IF EXISTS temp.derniers;
+      CREATE TEMP TABLE derniers AS ${LATEST}
+        SELECT tracking_number, milestone, rank, last_label, last_event_at, event_ts, delivery_date
+        FROM latest WHERE rn = 1;
+      CREATE INDEX temp.derniers_libelle ON derniers(last_label, event_ts);
+      CREATE INDEX temp.derniers_statut ON derniers(milestone, event_ts);`);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+  cache = { cle, total: db.prepare("SELECT COUNT(DISTINCT tracking_number) AS n FROM job_results").get().n, memo: {} };
+}
+
+// un regroupement sur toute la table, garde tant que la base n'a pas change
+function retenu(nom, calcule) {
+  derniers();
+  if (!(nom in cache.memo)) cache.memo[nom] = calcule();
+  return cache.memo[nom];
+}
+
 function decorate(row) {
   return {
     ...row,
@@ -106,58 +148,76 @@ function decorate(row) {
 // Les libelles de derniere actualisation, du plus recemment vu au plus ancien.
 function labels() {
   if (!isReady()) return [];
-  const rows = db
+  return retenu("labels", () => db
     .prepare(
       // MAX() accompagne de colonnes nues : SQLite renvoie alors les valeurs
       // de la ligne qui porte ce maximum, donc l'actualisation la plus
       // recente de ce libelle.
-      `${LATEST}
-       SELECT last_label AS label,
+      `SELECT last_label AS label,
               COUNT(*) AS count,
               MIN(rank) AS rank,
               MAX(COALESCE(event_ts, 0)) AS last_ts,
               last_event_at,
               milestone
-       FROM latest
-       WHERE rn = 1
+       FROM derniers
        GROUP BY last_label
        ORDER BY last_ts DESC`
     )
-    .all();
-  return rows.map(decorate);
+    .all()
+    .map(decorate));
 }
 
 // Repartition par categorie de statut.
 function summary() {
   if (!isReady()) return [];
-  return db
+  return retenu("summary", () => db
     .prepare(
-      `${LATEST}
-       SELECT milestone, COUNT(*) AS count, MIN(rank) AS rank, MAX(event_ts) AS last_ts
-       FROM latest WHERE rn = 1
+      `SELECT milestone, COUNT(*) AS count, MIN(rank) AS rank, MAX(event_ts) AS last_ts
+       FROM derniers
        GROUP BY milestone ORDER BY rank`
     )
     .all()
-    .map(decorate);
+    .map(decorate));
 }
 
-// Les numeros portant un libelle donne, du plus recent au plus ancien.
-function byLabel(label, { limit = 200, offset = 0 } = {}) {
+const JOUR = /^\d{4}-\d{2}-\d{2}$/;
+
+// Minuit, heure de Paris, du jour AAAA-MM-JJ, en ms ; null si invalide.
+function minuitParis(jour) {
+  if (!JOUR.test(jour || "")) return null;
+  const utc = Date.parse(`${jour}T00:00:00Z`);
+  if (Number.isNaN(utc)) return null;
+  // decalage de Paris ce jour-la : +1 h l'hiver, +2 h l'ete
+  const paris = Date.parse(new Date(utc).toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).replace(" ", "T") + "Z");
+  return utc - (paris - utc);
+}
+
+function lendemain(jour) {
+  const d = new Date(`${jour}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+// Les numeros portant un libelle donne, du plus recent au plus ancien ;
+// du / au (jours de Paris, inclus) bornent la date de l'evenement.
+function byLabel(label, { limit = 200, offset = 0, du, au } = {}) {
   if (!isReady()) return { rows: [], total: 0 };
+  derniers();
 
-  const total = db
-    .prepare(`${LATEST} SELECT COUNT(*) AS n FROM latest WHERE rn = 1 AND last_label IS ?`)
-    .get(label).n;
+  const debut = minuitParis(du);
+  const fin = JOUR.test(au || "") ? minuitParis(lendemain(au)) : null;
+  const where = "last_label IS ? AND (? IS NULL OR event_ts >= ?) AND (? IS NULL OR event_ts < ?)";
+  const args = [label, debut, debut, fin, fin];
 
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM derniers WHERE ${where}`).get(...args).n;
   const rows = db
     .prepare(
-      `${LATEST}
-       SELECT tracking_number, milestone, last_label, last_event_at, event_ts, delivery_date
-       FROM latest WHERE rn = 1 AND last_label IS ?
+      `SELECT tracking_number, milestone, last_label, last_event_at, event_ts, delivery_date
+       FROM derniers WHERE ${where}
        ORDER BY COALESCE(event_ts, 0) DESC
        LIMIT ? OFFSET ?`
     )
-    .all(label, limit, offset);
+    .all(...args, limit, offset);
 
   return { total, rows: rows.map(decorate) };
 }
@@ -174,12 +234,12 @@ const PAS_FIGE = "(event_ts IS NULL OR event_ts >= ?)";
 // Combien de numeros sont reinterrogeables, par categorie.
 function recheckable() {
   if (!isReady()) return [];
+  derniers();
   const marks = RECHECKABLE.map(() => "?").join(",");
   return db
     .prepare(
-      `${LATEST}
-       SELECT milestone, COUNT(*) AS count, MIN(rank) AS rank
-       FROM latest WHERE rn = 1 AND milestone IN (${marks}) AND ${PAS_FIGE}
+      `SELECT milestone, COUNT(*) AS count, MIN(rank) AS rank
+       FROM derniers WHERE milestone IN (${marks}) AND ${PAS_FIGE}
        GROUP BY milestone ORDER BY rank`
     )
     .all(...RECHECKABLE, Date.now() - FIGE_MS)
@@ -192,12 +252,12 @@ function numbersToRecheck(milestones) {
   if (!isReady()) return [];
   const wanted = (milestones || []).filter((m) => RECHECKABLE.includes(m));
   if (wanted.length === 0) return [];
+  derniers();
   const marks = wanted.map(() => "?").join(",");
   return db
     .prepare(
-      `${LATEST}
-       SELECT tracking_number FROM latest
-       WHERE rn = 1 AND milestone IN (${marks}) AND ${PAS_FIGE}
+      `SELECT tracking_number FROM derniers
+       WHERE milestone IN (${marks}) AND ${PAS_FIGE}
        ORDER BY COALESCE(event_ts, 0) ASC`
     )
     .all(...wanted, Date.now() - FIGE_MS)
@@ -207,7 +267,8 @@ function numbersToRecheck(milestones) {
 // Total de numeros distincts deja verifies, toutes verifications confondues.
 function totalChecked() {
   if (!isReady()) return 0;
-  return db.prepare("SELECT COUNT(DISTINCT tracking_number) AS n FROM job_results").get().n;
+  derniers();
+  return cache.total;
 }
 
 // Recherche d'un numero precis, avec tout son historique de verifications.

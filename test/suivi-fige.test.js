@@ -10,7 +10,8 @@ test("revérification : un suivi immobile depuis 7 jours ou plus n'est plus rede
   process.env.SUIVI_DB_PATH = path.join(dir, "suivi.db");
   const w = new DatabaseSync(process.env.SUIVI_DB_PATH);
   w.exec(`CREATE TABLE job_results (job_id TEXT, tracking_number TEXT, milestone TEXT, rank INTEGER,
-    found INTEGER DEFAULT 1, last_label TEXT, last_event_at TEXT, event_ts INTEGER, delivery_date TEXT)`);
+    found INTEGER DEFAULT 1, last_label TEXT, last_event_at TEXT, event_ts INTEGER, delivery_date TEXT);
+    CREATE TABLE jobs (id TEXT, checked INTEGER DEFAULT 0)`);
   const jour = 24 * 3600 * 1000;
   const ajoute = w.prepare("INSERT INTO job_results (job_id, tracking_number, milestone, rank, event_ts) VALUES (?, ?, 'in_transit', 3, ?)");
   ajoute.run("j1", "RECENT", Date.now() - 2 * jour);

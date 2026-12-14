@@ -60,6 +60,20 @@ router.post("/recheck", routeAsync(async (req, res) => {
 // Mise en attente d'une liste collee ou d'un fichier depose.
 router.post("/verifier", routeAsync(async (req, res) => {
   try {
+    // une suite : le premier numero et combien le suivent
+    if (req.body?.depart) {
+      const depart = (await engine.parse(String(req.body.depart))).valid;
+      if (depart.length !== 1) return fail(res, new Error("premier numéro invalide"));
+      const nombre = Number(req.body.nombre);
+      if (!Number.isInteger(nombre) || nombre < 1 || nombre > engine.SUIVANTS_MAX) {
+        return fail(res, new Error(`nombre de suivants : entre 1 et ${engine.SUIVANTS_MAX}`));
+      }
+      const numbers = engine.suivants(depart[0], nombre);
+      if (numbers.length === 0) return fail(res, new Error("aucun numéro après celui-là"));
+      const started = await engine.startCheck({ numbers, source: req.body?.name || `${depart[0]} +${numbers.length}` });
+      return res.json({ ...started, invalid: 0, duplicates: 0, lus: numbers.length });
+    }
+
     const parsed = await engine.parse(req.body?.text);
     if (parsed.valid.length === 0) {
       return fail(res, new Error("aucun numero valide dans cette liste"));
@@ -86,9 +100,11 @@ router.post("/annuler", (req, res) => {
 // Les numeros portant une actualisation donnee, du plus recent au plus ancien.
 router.get("/label", (req, res) => {
   const label = req.query.label ?? null;
-  const limit = Math.min(1000, Math.max(1, Number(req.query.limit) || 200));
+  // tout=1 : toute la liste d'un coup, pour la copier
+  const max = req.query.tout === "1" ? 500000 : 1000;
+  const limit = Math.min(max, Math.max(1, Number(req.query.limit) || 200));
   const offset = Math.max(0, Number(req.query.offset) || 0);
-  res.json(store.byLabel(label, { limit, offset }));
+  res.json(store.byLabel(label, { limit, offset, du: req.query.du, au: req.query.au }));
 });
 
 router.get("/search", (req, res) => {

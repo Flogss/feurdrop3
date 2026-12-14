@@ -169,15 +169,24 @@ async function openSuiviLabel(label) {
   $("suivi-detail-title").textContent = MILESTONE_FR[label.milestone] || "Détail";
   $("suivi-detail-label").textContent = label.label || "(sans libellé)";
   $("suivi-detail-count").textContent = "—";
+  $("suivi-du").value = "";
+  $("suivi-au").value = "";
   $("suivi-rows").innerHTML = squelettes(4);
   $("suivi-rows")._signatures = null;
   await loadSuiviRows(true);
 }
 
+// le libelle ouvert, borne par les dates choisies
+function paramsLibelle(plus) {
+  const params = new URLSearchParams({ label: suiviState.label.label ?? "", ...plus });
+  if ($("suivi-du").value) params.set("du", $("suivi-du").value);
+  if ($("suivi-au").value) params.set("au", $("suivi-au").value);
+  return params;
+}
+
 async function loadSuiviRows(reset = false) {
   const offset = reset ? 0 : suiviState.rows.length;
-  const params = new URLSearchParams({ label: suiviState.label.label ?? "", limit: 200, offset });
-  const data = await fetchJSON(`/api/suivi/label?${params}`);
+  const data = await fetchJSON(`/api/suivi/label?${paramsLibelle({ limit: 200, offset })}`);
 
   suiviState.rows = reset ? data.rows : [...suiviState.rows, ...data.rows];
   suiviState.total = data.total;
@@ -203,6 +212,11 @@ async function loadSuiviRows(reset = false) {
 }
 
 $("suivi-more").addEventListener("click", (e) => agir(e.currentTarget, () => loadSuiviRows(false)));
+
+$("suivi-dates").addEventListener("change", () => loadSuiviRows(true).catch(() => {}));
+// « Effacer » vide les champs juste apres l'evenement
+$("suivi-dates").addEventListener("reset", () => setTimeout(() => suiviState.label && loadSuiviRows(true).catch(() => {})));
+$("suivi-dates").addEventListener("submit", (e) => e.preventDefault());
 
 // Ce qu'on copie : le numero, la date de la derniere actualisation, et ce
 // qu'elle dit. Les trois ensemble, c'est ce qui se colle dans un message.
@@ -236,16 +250,22 @@ $("suivi-rows").addEventListener("click", (e) => {
   copyText(suiviLine(row), btn, `${row.tracking_number} copié`);
 });
 
-$("suivi-copy-all").addEventListener("click", (e) => {
-  copyText(suiviState.rows.map(suiviLine).join("\n"), e.currentTarget, pluriel(suiviState.rows.length, "ligne copiée", "lignes copiées"));
+// Copie toute la liste (dates comprises), pas seulement les lignes affichees.
+async function toutesLesLignes() {
+  if (suiviState.rows.length >= suiviState.total) return suiviState.rows;
+  return (await fetchJSON(`/api/suivi/label?${paramsLibelle({ tout: 1, limit: suiviState.total })}`)).rows;
+}
+
+$("suivi-copy-all").addEventListener("click", async (e) => {
+  const bouton = e.currentTarget;
+  const rows = await toutesLesLignes();
+  copyText(rows.map(suiviLine).join("\n"), bouton, pluriel(rows.length, "ligne copiée", "lignes copiées"));
 });
 
-$("suivi-copy-numbers").addEventListener("click", (e) => {
-  copyText(
-    suiviState.rows.map((r) => r.tracking_number).join("\n"),
-    e.currentTarget,
-    pluriel(suiviState.rows.length, "numéro copié", "numéros copiés")
-  );
+$("suivi-copy-numbers").addEventListener("click", async (e) => {
+  const bouton = e.currentTarget;
+  const rows = await toutesLesLignes();
+  copyText(rows.map((r) => r.tracking_number).join("\n"), bouton, pluriel(rows.length, "numéro copié", "numéros copiés"));
 });
 
 $("settings-link").addEventListener("click", () => switchView("colis"));
@@ -438,6 +458,28 @@ $("suivi-add-form").addEventListener("submit", async (e) => {
   const bouton = e.submitter || e.target.querySelector("[type=submit]");
   const zone = $("suivi-add-text");
   const text = zone.value.trim();
+  const depart = $("suivi-depart").value.trim();
+
+  // une suite : le premier numero et combien le suivent
+  if (depart) {
+    const nombre = Number($("suivi-nombre").value);
+    if (!Number.isInteger(nombre) || nombre < 1 || nombre > 300000) {
+      rejoue($("suivi-nombre"), "invalid", 1400);
+      toast("Indique combien de numéros suivent (1 à 300 000).", "error");
+      return;
+    }
+    await agir(bouton, async () => {
+      const res = await postJSON("/api/suivi/verifier", { depart, nombre });
+      $("suivi-depart").value = "";
+      $("suivi-nombre").value = "";
+      if (res.queued > 0) toast(`Vérification en cours : cette suite passe en file d'attente (${res.queued}).`, "info");
+      live.since = 0;
+      live.shown = 0;
+      startLiveWatch();
+    });
+    return;
+  }
+
   if (!text) {
     rejoue(zone, "invalid", 1400);
     toast("Colle des numéros ou choisis un fichier.", "error");

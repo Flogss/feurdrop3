@@ -742,6 +742,10 @@
                 </span>
               </label>
               <textarea class="field" id="suivi-add-text" rows="3" placeholder="…ou colle des numéros de suivi ici"></textarea>
+              <div class="suivi-suite">
+                <input class="field field-sm" id="suivi-depart" placeholder="…ou un premier numéro (8R…)" autocomplete="off" spellcheck="false" aria-label="Premier numéro" />
+                <input class="field field-sm" id="suivi-nombre" type="number" min="1" max="300000" placeholder="suivants" aria-label="Nombre de numéros suivants" />
+              </div>
               <button type="submit" class="btn btn-primary btn-block">
                 <svg class="icon"><use href="#i-search"/></svg><span>Vérifier ces numéros</span>
               </button>
@@ -786,6 +790,11 @@
 
       <article class="card">
         <p class="detail-label" id="suivi-detail-label">—</p>
+        <form class="suivi-dates" id="suivi-dates">
+          <label>Du <input class="field field-sm" type="date" id="suivi-du" /></label>
+          <label>Au <input class="field field-sm" type="date" id="suivi-au" /></label>
+          <button class="btn btn-sm btn-ghost" type="reset">Effacer</button>
+        </form>
         <div class="actions-row">
           <button class="btn btn-primary" id="suivi-copy-all" type="button">
             <svg class="icon"><use href="#i-copy"/></svg><span>Tout copier</span>

@@ -705,6 +705,9 @@ body.locker-ouvert { overflow: hidden; }
 /* --- Depot de fichier -------------------------------------------------------- */
 
 .suivi-add { display: flex; flex-direction: column; gap: 10px; }
+.suivi-suite { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; }
+.suivi-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.suivi-dates label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .suivi-drop {
   position: relative;
   display: flex;
