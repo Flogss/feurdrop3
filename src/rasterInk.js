@@ -206,6 +206,9 @@ const MM_PX = DPI / 25.4;
 // entre une etiquette et ses instructions : 26 a 44 mm sur les planches vues ;
 // un blanc plus etroit est interieur a l'etiquette, on n'y coupe pas
 const GOUTTIERE_PX = Math.round(15 * MM_PX);
+// cote a cote, rien ne traverse une etiquette de bord a bord en hauteur : le
+// recu client des feuilles DPD Pickup n'est qu'a 9 mm de l'etiquette
+const GOUTTIERE_X_PX = Math.round(8 * MM_PX);
 const MORCEAU_MIN_PX = Math.round(35 * MM_PX);
 const BARRE_MAX_PX = Math.round(1.5 * MM_PX);
 const BARRE_HAUTEUR_PX = Math.round(6 * MM_PX);
@@ -252,7 +255,7 @@ function scoreCodeBarres(image, x0, x1, y0, y1) {
 
 // Plus large bande vide le long d'un axe, a l'interieur du contenu. Un trait
 // fin isole (le pointille de coupe) compte comme vide.
-function gouttiere(profil, seuil) {
+function gouttiere(profil, seuil, minimum = GOUTTIERE_PX) {
   const vide = profil.map((n) => n < seuil);
   for (let i = 0; i < vide.length; ) {
     if (vide[i]) {
@@ -277,7 +280,7 @@ function gouttiere(profil, seuil) {
     if (!best || j - i > best[1] - best[0]) best = [i, j];
     i = j;
   }
-  return best && best[1] - best[0] >= GOUTTIERE_PX ? best : null;
+  return best && best[1] - best[0] >= minimum ? best : null;
 }
 
 // Le morceau de page qui porte le bordereau, en points PDF (origine en bas a
@@ -303,7 +306,7 @@ async function coupeRendu(bytes, pageIndex, { rotation = 0 } = {}) {
         if (data[y * width + x] <= WHITE) profil[axe === "x" ? x - zone.x0 : y - zone.y0] += 1;
       }
     }
-    const g = gouttiere(profil, MIN_PIXELS);
+    const g = gouttiere(profil, MIN_PIXELS, axe === "x" ? GOUTTIERE_X_PX : GOUTTIERE_PX);
     if (!g) continue;
     const avant = axe === "x" ? { ...zone, x1: zone.x0 + g[0] } : { ...zone, y1: zone.y0 + g[0] };
     const apres = axe === "x" ? { ...zone, x0: zone.x0 + g[1] } : { ...zone, y0: zone.y0 + g[1] };

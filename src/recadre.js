@@ -12,6 +12,7 @@ const { planPlacement, toBox, pageRotation, LABEL_WIDTH, LABEL_HEIGHT } = requir
 const MM = 72 / 25.4;
 const ETIQUETTE_MIN = 70 * MM;
 const MARGE_ZONE = 1.5 * MM; // air autour de l'encre gardee
+const ENCRE_SEULE_MAX = 0.55;
 
 // Une page deja au format d'une etiquette (10 x 15, 4 x 6) est l'etiquette.
 function auFormatEtiquette(media) {
@@ -21,7 +22,15 @@ function auFormatEtiquette(media) {
 
 async function zoneRendue(bytes, i, page, media) {
   const rotation = page.getRotation().angle || 0;
-  const z = (await coupeRendu(bytes, i, { rotation })) || (await rasterInkBox(bytes, i, { rotation }));
+  let z = await coupeRendu(bytes, i, { rotation });
+  if (!z) {
+    // sans coupe nette, seul le blanc partirait : ca ne vaut que sur une feuille
+    // surtout vide. Mesure sur 299 bordereaux : les feuilles A4 gardent au plus
+    // 47 %, les etiquettes deja seules (grandes images) 60 % et plus -- les
+    // recadrer ne servait a rien, ou coupait leur haut.
+    z = await rasterInkBox(bytes, i, { rotation });
+    if (z && (z.right - z.left) * (z.top - z.bottom) > media.width * media.height * ENCRE_SEULE_MAX) return null;
+  }
   if (!z) return null;
   return {
     left: Math.max(0, z.left - MARGE_ZONE),

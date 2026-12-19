@@ -37,4 +37,38 @@ async function plancheLarge() {
   return doc.save();
 }
 
-module.exports = { planche, plancheLarge };
+// barres verticales fines : un code-barres pour coupeRendu
+function codeBarres(page, x0, x1, y) {
+  for (let x = x0, i = 0; x < x1; i += 1) {
+    const l = (i % 3 === 0 ? 0.9 : 0.45) * MM;
+    page.drawRectangle({ x, y, width: l, height: 25 * MM, color: rgb(0, 0, 0) });
+    x += l + (i % 2 ? 0.9 : 0.5) * MM;
+  }
+}
+
+// A4 portrait DPD Pickup : etiquette en haut a gauche, recu client (texte seul)
+// a 9 mm a sa droite, blanc dessous
+async function plancheDpd() {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  const police = await doc.embedFont(StandardFonts.Helvetica);
+  page.drawRectangle({ x: 12, y: 450, width: 274, height: 375, borderWidth: 1, borderColor: rgb(0, 0, 0) });
+  codeBarres(page, 30, 270, 480);
+  for (let i = 0; i < 12; i += 1) page.drawText("DE-DPD-0114  DPD Depot 114 Magdeburger", { x: 30, y: 800 - i * 20, size: 13, font: police });
+  page.drawRectangle({ x: 312, y: 560, width: 270, height: 265, borderWidth: 1, borderColor: rgb(0, 0, 0) });
+  for (let i = 0; i < 10; i += 1) page.drawText("Recu client - Receipt for customer", { x: 325, y: 800 - i * 22, size: 11, font: police });
+  return doc.save();
+}
+
+// une etiquette deja seule, livree en grande image (Colissimo 1178 x 1806)
+async function grandeEtiquette() {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([1178, 1806]);
+  const police = await doc.embedFont(StandardFonts.Helvetica);
+  page.drawRectangle({ x: 20, y: 400, width: 1140, height: 1390, borderWidth: 3, borderColor: rgb(0, 0, 0) });
+  for (let i = 0; i < 8; i += 1) page.drawText("CENTRE PENITENTIAIRE 42 RUE DE LA SANTE", { x: 60, y: 1700 - i * 60, size: 40, font: police });
+  codeBarres(page, 60, 1100, 450);
+  return doc.save();
+}
+
+module.exports = { planche, plancheLarge, plancheDpd, grandeEtiquette };
