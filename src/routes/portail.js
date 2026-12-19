@@ -159,4 +159,4 @@ function pagePortail(req, res) {
   res.status(valide ? 200 : 404).type("html").send(pageHtml());
 }
 
-module.exports = { router, pagePortail, messageRedrop };
+module.exports = { router, pagePortail, messageRedrop, annonceRedrop };

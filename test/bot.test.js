@@ -254,6 +254,42 @@ test("un bouton presse par un inconnu ne touche a rien", async () => {
   assert.equal(db.getColisById(colis.id).status, "pending");
 });
 
+test("bouton Redrop d'un colis dropé : remis à imprimer à 0 €, groupe prévenu, une seule fois", async () => {
+  const { boutonsDe } = require("../src/bot/boutons");
+  const colis = db.addColis("Alice", { fileId: "fr", fileKind: "pdf", carrier: "MR", fileName: "REDROP1.pdf" });
+  db.markPrinted([colis.id], "test");
+  db.dropColis(colis.id);
+  const clavier = JSON.stringify(boutonsDe(db.getColisById(colis.id)));
+  assert.match(clavier, /"✅ Drop · annuler","callback_data":"c:k:\d+","style":"success"/);
+  assert.match(clavier, /"♻️ Redrop","callback_data":"c:r:\d+","style":"danger"/);
+
+  const presse = (id) =>
+    faux.livre({
+      callback_query: {
+        id,
+        from: { id: ADMIN, first_name: "Flo" },
+        chat_instance: "x",
+        message: { message_id: 8800, chat: { id: GROUPE, type: "supergroup" }, date: maintenant() },
+        data: `c:r:${colis.id}`,
+      },
+    });
+  const reponse = (id) => faux.appelsDe("answerCallbackQuery").find((r) => r.params.callback_query_id === id);
+  presse("cb-redrop");
+  assert.ok(await faux.attends(() => reponse("cb-redrop")));
+  assert.match(reponse("cb-redrop").params.text, /Redrop/);
+  const nouveau = db.db.prepare("SELECT * FROM colis WHERE redrop_de = ?").all(colis.id);
+  assert.equal(nouveau.length, 1);
+  assert.equal(nouveau[0].price, 0);
+  assert.equal(nouveau[0].status, "pending");
+  assert.equal(nouveau[0].printed_at, null, "de retour à imprimer");
+  assert.ok(await faux.attends(() => faux.appelsDe("sendMessage").some((m) => /Redrop demandé/.test(m.params.text) && /REDROP1\.pdf/.test(m.params.text))));
+
+  presse("cb-redrop-2");
+  assert.ok(await faux.attends(() => reponse("cb-redrop-2")));
+  assert.match(reponse("cb-redrop-2").params.text, /déjà demandé/);
+  assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM colis WHERE redrop_de = ?").get(colis.id).n, 1, "jamais deux");
+});
+
 // une etiquette 4x6 de test, avec de l'encre a recadrer
 async function etiquettePdf(texte) {
   const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");

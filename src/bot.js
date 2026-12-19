@@ -41,6 +41,7 @@ const {
   setSetting,
   undropColis,
   restoreStock,
+  redropColis,
   inscritArrivee,
   getArrivee,
   arriveeLiee,
@@ -1641,6 +1642,19 @@ async function handleFileButton(bot, query) {
         ? `Drop annule : colis #${id} remis en attente.`
         : `Drop annule : colis #${id} remis en attente, de retour dans la file d'impression.`
     );
+  }
+
+  // "Redrop" : comme depuis l'espace expediteur, le colis oublie revient a
+  // imprimer a 0 EUR (jamais deux redrops en attente) et le groupe est prevenu
+  if (action === "r") {
+    const qui = query.from?.username ? `@${query.from.username}` : query.from?.first_name || "Telegram";
+    const r = redropColis(id, { aImprimer: true, par: `demandé par ${qui} (Telegram)` });
+    if (!r || r.pasDrope) return repondre("Ce colis n'est pas dropé : rien à redropper.", true);
+    if (r.deja) return repondre("Redrop déjà demandé : il attend d'être imprimé.");
+    refreshGroupStats();
+    // require tardif : routes/portail requiert ce module
+    require("./routes/portail").annonceRedrop({ origine: colis, colis: r.colis, expediteur: qui }).catch(() => {});
+    return repondre(`♻️ Redrop : colis #${id} de nouveau à imprimer, 0 €.`);
   }
 
   if (action === "s") {

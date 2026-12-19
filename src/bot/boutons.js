@@ -20,9 +20,11 @@ const { ecritureGroupe } = require("./outils");
 //   imprimee   : Drop -- une liasse imprimee ne part pas forcement d'un bloc,
 //                on doit pouvoir solder les colis un par un a mesure qu'on
 //                les poste
-//   dropee     : "Drope" -- un nouvel appui annule le drop (colis remis en
-//                attente, de retour dans la file d'impression s'il n'avait pas
-//                ete imprime)
+//   dropee     : "Drop · annuler" -- un nouvel appui annule le drop (colis remis
+//                en attente, de retour dans la file d'impression s'il n'avait
+//                pas ete imprime) ; a cote, "Redrop" : le colis oublie revient
+//                a imprimer a 0 EUR, comme depuis l'espace expediteur
+// Couleurs (Bot API 9.4, champ style) : vert pour le drop, rouge pour le redrop.
 function fileButtons(colisId, { printed = false, dropped = false, note = null, special = null } = {}) {
   const lignes = [];
   // un PDF de special porte le numero de sa paire : c'est ce qui le relie a
@@ -41,9 +43,12 @@ function fileButtons(colisId, { printed = false, dropped = false, note = null, s
     lignes.push([{ text: `📝 ${tronque(note, 40)}`, callback_data: `c:m:${colisId}` }]);
   }
   if (dropped) {
-    lignes.push([{ text: "✅ Drope · annuler", callback_data: `c:k:${colisId}` }]);
+    lignes.push([
+      { text: "✅ Drop · annuler", callback_data: `c:k:${colisId}`, style: "success" },
+      { text: "♻️ Redrop", callback_data: `c:r:${colisId}`, style: "danger" },
+    ]);
   } else if (printed) {
-    lignes.push([{ text: "📮 Drop", callback_data: `c:x:${colisId}` }]);
+    lignes.push([{ text: "📮 Drop", callback_data: `c:x:${colisId}`, style: "success" }]);
   } else {
     lignes.push([
       { text: "🖨 Imprime", callback_data: `c:p:${colisId}` },
