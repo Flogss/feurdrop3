@@ -290,6 +290,49 @@ test("bouton Redrop d'un colis dropé : remis à imprimer à 0 €, groupe prév
   assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM colis WHERE redrop_de = ?").get(colis.id).n, 1, "jamais deux");
 });
 
+test("/suivi : les fichiers ne sont pas des colis, /stopsuivi répond avec les liens de ceux qu'on ne peut pas confirmer", async () => {
+  const avant = db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n;
+  const doc = (nom) =>
+    faux.livre({
+      message: {
+        message_id: numero++,
+        from: { id: ADMIN, first_name: "Flo" },
+        chat: { id: ADMIN, type: "private" },
+        date: maintenant(),
+        document: { file_id: `S${numero}`, file_unique_id: `US${numero}`, file_name: nom, mime_type: "application/pdf" },
+      },
+    });
+  faux.livre(commande(ADMIN, "/suivi"));
+  assert.ok(await faux.attends(() => messagesA(ADMIN, /Mode suivi/).length >= 1));
+  doc("6A12345678901.pdf");
+  doc("facture.pdf");
+  doc("6A12345678901.pdf");
+  await new Promise((r) => setTimeout(r, 300));
+  faux.livre(commande(ADMIN, "/stopsuivi"));
+  // sans cle La Poste dans les tests : impossible a verifier, avec son lien
+  assert.ok(await faux.attends(() => messagesA(ADMIN, /Vérification de 1 numéro/).length === 1, 8000));
+  const texte = messagesA(ADMIN, /Vérification de 1 numéro/)[0].params.text;
+  assert.match(texte, /❔ 2 impossible à vérifier/);
+  assert.match(texte, /laposte\.fr\/outils\/suivre-vos-envois\?code=6A12345678901/);
+  assert.match(texte, /facture\.pdf/);
+  assert.match(texte, /1 doublon ignoré/);
+  assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n, avant, "aucun colis créé");
+});
+
+test("/suivi : un colis Mondial Relay dropé est confié à l'application du PC", async () => {
+  const { verifieNumero } = require("../src/bot/verifSuivi");
+  const colis = db.addColis("Alice", { fileId: "mr1", fileKind: "pdf", carrier: "MR", fileName: "48151623.pdf" });
+  db.markPrinted([colis.id], "test");
+  db.dropColis(colis.id);
+  const r = await verifieNumero({ numero: "48151623", code: "MR" }, "test");
+  assert.equal(r.etat, "pc");
+  assert.equal(r.colisId, colis.id);
+  // pas dropé dans l'app : le PC ne le lit pas, on le dit
+  const r2 = await verifieNumero({ numero: "99887766", code: "MR" }, "test");
+  assert.equal(r2.etat, "impossible");
+  assert.match(r2.raison, /pas dropé dans l'app/);
+});
+
 // une etiquette 4x6 de test, avec de l'encre a recadrer
 async function etiquettePdf(texte) {
   const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");

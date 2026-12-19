@@ -1539,4 +1539,5 @@ module.exports = {
   depotsPourPortail,
   lanceActualisation,
   etatActualisation,
+  infoTransporteur,
 };
