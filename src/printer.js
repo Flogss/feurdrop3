@@ -293,4 +293,4 @@ async function mergeLabels(labels) {
   return { pdf: Buffer.from(await out.save()), pages, failed };
 }
 
-module.exports = { mergeLabels, planPlacement, LABEL_WIDTH, LABEL_HEIGHT };
+module.exports = { mergeLabels, planPlacement, toBox, pageRotation, LABEL_WIDTH, LABEL_HEIGHT };

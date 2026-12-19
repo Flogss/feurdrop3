@@ -118,6 +118,7 @@ const {
 const { handleFusion, ajouteAFusion, handleStopFusion } = require("./bot/fusion");
 const { handleBj, ajouteABj, handleStopBj } = require("./bot/liensBj");
 const { handleSuivi, ajouteASuivi, handleStopSuivi } = require("./bot/verifSuivi");
+const { handleRecrop, handleRecropCancel } = require("./bot/recrop");
 const { handleSave } = require("./bot/sauvegarde");
 const { lisPoids } = require("./poids");
 const {
@@ -402,6 +403,8 @@ function startBot() {
   bot.onText(/^\/stopbj(@\w+)?$/i, command((msg) => handleStopBj(bot, msg)));
   bot.onText(/^\/suivi(@\w+)?$/i, command((msg) => handleSuivi(bot, msg)));
   bot.onText(/^\/stopsuivi(@\w+)?$/i, command((msg) => handleStopSuivi(bot, msg)));
+  bot.onText(/^\/recrop(@\w+)?$/i, command((msg) => handleRecrop(bot, msg)));
+  bot.onText(/^\/recropcancel(@\w+)?$/i, command((msg) => handleRecropCancel(bot, msg)));
 
   bot.onText(/^\/regles(@\w+)?$/i, command((msg) => handleRulesCommand(bot, msg)));
   // efface tout ce que le bot a appris : reserve a la liste blanche
@@ -494,6 +497,8 @@ async function registerCommands(bot) {
     { command: "stopbj", description: "Fin du mode BJ : recevoir les liens La Poste" },
     { command: "suivi", description: "Mode suivi : envoie des etiquettes, je verifie si elles sont drop" },
     { command: "stopsuivi", description: "Fin du mode suivi : verifier les numeros envoyes" },
+    { command: "recrop", description: "Recadrer le PDF sur son etiquette (en reponse)" },
+    { command: "recropcancel", description: "Remettre le PDF d'avant le recadrage (en reponse)" },
     { command: "del", description: "Retirer le colis et effacer son fichier (en reponse)" },
     { command: "special", description: "Dans Special (en reponse). /special image 3, /special pdf 3, /special seul" },
     { command: "normal", description: "Remettre le colis dans Normaux (en reponse)" },

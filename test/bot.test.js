@@ -333,6 +333,48 @@ test("/suivi : un colis Mondial Relay dropé est confié à l'application du PC"
   assert.match(r2.raison, /pas dropé dans l'app/);
 });
 
+test("/recrop en réponse au fichier : recadré à sa place, l'ancien effacé ; /recropcancel remet l'original", async (t) => {
+  if (!(await require("../src/rasterInk").isAvailable())) return t.skip("poppler absent");
+  const { planche } = require("./fixtures/planche");
+  const colis = db.addColis("Alice", { fileId: "PLANCHE-R", fileKind: "pdf", carrier: "LP", fileName: "8R50386690036.pdf" });
+  db.setColisMessage(colis.id, GROUPE, 7100);
+  faux.fichier("PLANCHE-R", await planche());
+  const repond = (texte, messageId) =>
+    faux.livre({
+      message: {
+        message_id: numero++,
+        from: { id: ADMIN, first_name: "Flo" },
+        chat: { id: GROUPE, type: "supergroup", is_forum: true },
+        date: maintenant(),
+        message_thread_id: 5,
+        is_topic_message: true,
+        text: texte,
+        reply_to_message: {
+          message_id: messageId,
+          message_thread_id: 5,
+          chat: { id: GROUPE, type: "supergroup" },
+          date: maintenant(),
+          caption: "Alice",
+          document: { file_id: "X", file_unique_id: "UX", file_name: "8R50386690036.pdf", mime_type: "application/pdf" },
+        },
+      },
+    });
+
+  repond("/recrop", 7100);
+  assert.ok(await faux.attends(() => db.getColisById(colis.id).message_id !== 7100, 15000), "le colis suit le nouveau message");
+  const recadre = db.getColisById(colis.id);
+  assert.notEqual(recadre.file_id, "PLANCHE-R", "le colis imprime le recadré");
+  const envoi = faux.appelsDe("sendDocument").at(-1).params;
+  assert.equal(Number(envoi.message_thread_id), 5, "même topic");
+  assert.equal(envoi.caption, "Alice", "même légende");
+  assert.match(String(envoi.reply_markup), /c:p:/, "mêmes boutons");
+  assert.ok(await faux.attends(() => faux.appelsDe("deleteMessage").some((d) => Number(d.params.message_id) === 7100)), "l'ancien est effacé");
+
+  repond("/recropcancel", recadre.message_id);
+  assert.ok(await faux.attends(() => db.getColisById(colis.id).file_id === "PLANCHE-R", 8000), "l'original revient");
+  assert.ok(await faux.attends(() => faux.appelsDe("deleteMessage").some((d) => Number(d.params.message_id) === recadre.message_id)), "le recadré est effacé");
+});
+
 // une etiquette 4x6 de test, avec de l'encre a recadrer
 async function etiquettePdf(texte) {
   const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
