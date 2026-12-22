@@ -24,9 +24,7 @@ router.get("/overview", (req, res) => {
     summary: store.summary(),
     labels: store.labels(),
     recheckable: store.recheckable(),
-    // seules les verifications en cours ont leur place a l'ecran : les
-    // anciennes se resument a un total
-    running: store.jobs(12).filter((j) => j.running),
+    running: store.jobs(),
   });
 });
 
@@ -41,16 +39,20 @@ router.get("/recheck", (req, res) => {
   res.json({ categories: store.recheckable(), running: engine.isRunning() });
 });
 
-// Relance les numeros d'une ou plusieurs categories non finales.
+// Relance les numeros d'une ou plusieurs categories non finales. tout : meme
+// ceux dont le suivi n'a pas bouge depuis une semaine.
 router.post("/recheck", routeAsync(async (req, res) => {
   const wanted = Array.isArray(req.body?.milestones) ? req.body.milestones : [];
+  const tout = req.body?.tout === true;
   try {
-    const numbers = store.numbersToRecheck(wanted);
-    if (numbers.length === 0) return fail(res, new Error("aucun numéro à revérifier : ceux de cette catégorie n'ont pas bougé depuis une semaine ou plus"));
+    const numbers = store.numbersToRecheck(wanted, { tout });
+    if (numbers.length === 0) {
+      return fail(res, new Error(tout ? "aucun numéro à revérifier" : "aucun numéro à revérifier : ceux de cette catégorie n'ont pas bougé depuis une semaine ou plus"));
+    }
     const limit = Number(req.body?.limit) || 0;
     res.json(await engine.startCheck({
       numbers: limit > 0 ? numbers.slice(0, limit) : numbers,
-      source: `recheck ${wanted.join("+")}`,
+      source: `recheck ${wanted.join("+")}${tout ? " (tous)" : ""}`,
     }));
   } catch (err) {
     fail(res, err);
@@ -97,14 +99,17 @@ router.post("/annuler", (req, res) => {
   res.json({ cancelled: engine.cancel() });
 });
 
-// Les numeros portant une actualisation donnee, du plus recent au plus ancien.
+// Les numeros d'un statut (?statut=) ou d'une actualisation (?label=), filtres
+// et tries : voir store.liste.
 router.get("/label", (req, res) => {
-  const label = req.query.label ?? null;
+  const { statut, label, tri } = req.query;
   // tout=1 : toute la liste d'un coup, pour la copier
   const max = req.query.tout === "1" ? 500000 : 1000;
   const limit = Math.min(max, Math.max(1, Number(req.query.limit) || 200));
   const offset = Math.max(0, Number(req.query.offset) || 0);
-  res.json(store.byLabel(label, { limit, offset, du: req.query.du, au: req.query.au }));
+  const jours = Math.max(0, Number(req.query.jours) || 0);
+  // un libelle vide, c'est « (sans libelle) »
+  res.json(store.liste({ statut: statut ? String(statut) : null, label: label ? String(label) : null, jours, tri, limit, offset }));
 });
 
 router.get("/search", (req, res) => {

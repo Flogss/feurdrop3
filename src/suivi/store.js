@@ -1,15 +1,15 @@
 const fs = require("fs");
 const { DatabaseSync } = require("node:sqlite");
 const { suiviDbPath } = require("./paths");
+const { prepareEtat } = require("./schema");
 
 // Lecture de la base du bot de suivi (projet suivi-colissimo). Ce module ne
-// fait que LIRE : le bot reste seul maitre de ses donnees, et le dashboard ne
-// peut rien casser de ce qu'il a collecte.
+// fait que LIRE (a part la mise a niveau du schema a l'ouverture) : le bot
+// reste seul maitre de ses donnees.
 //
-// Un numero verifie plusieurs fois existe dans plusieurs jobs : rien n'est
-// jamais efface, on garde simplement l'actualisation la plus recente pour
-// chaque numero. Relancer une verification enrichit l'historique au lieu de
-// le remplacer.
+// Un numero verifie plusieurs fois existe dans plusieurs jobs : l'historique
+// (job_results) garde tout, la table numeros n'a que l'etat le plus recent de
+// chacun. C'est elle que les ecrans lisent, voir schema.js.
 
 const MILESTONE_FR = {
   pending: "En attente",
@@ -49,6 +49,12 @@ function open() {
   for (const candidate of candidatePaths()) {
     if (!fs.existsSync(candidate)) continue;
     try {
+      const ecriture = new DatabaseSync(candidate);
+      try {
+        prepareEtat(ecriture);
+      } finally {
+        ecriture.close();
+      }
       // readonly : le bot ecrit, nous seulement lisons
       db = new DatabaseSync(candidate, { readOnly: true });
       dbPath = candidate;
@@ -73,68 +79,23 @@ function status() {
   }
   const counts = db
     .prepare(
+      // rowid : compter 1,7 million de lignes pour un ordre de grandeur ne vaut
+      // pas de figer le serveur
       `SELECT (SELECT COUNT(*) FROM jobs) AS jobs,
-              (SELECT COUNT(*) FROM job_results) AS results,
-              (SELECT COUNT(DISTINCT tracking_number) FROM job_results) AS numbers`
+              (SELECT COALESCE(MAX(rowid), 0) FROM job_results) AS results`
     )
     .get();
-  return { ready: true, path: dbPath, ...counts };
+  return { ready: true, path: dbPath, ...counts, numbers: totalChecked() };
 }
 
-// Derniere actualisation connue de chaque numero, tous jobs confondus.
-const LATEST = `
-  WITH latest AS (
-    SELECT tracking_number, milestone, rank, last_label, last_event_at, event_ts,
-           delivery_date, job_id,
-           ROW_NUMBER() OVER (
-             PARTITION BY tracking_number
-             ORDER BY COALESCE(event_ts, 0) DESC, rowid DESC
-           ) AS rn
-    FROM job_results
-    WHERE found = 1
-  )
-`;
+// Un regroupement sur toute la table, garde tant que la base n'a pas change
+// (data_version avance a chaque ecriture faite par une autre connexion).
+let garde = { version: null };
 
-// Sur des centaines de milliers de numeros, LATEST prend des secondes : il est
-// calcule une fois dans une table temporaire (propre a cette connexion, le
-// fichier du bot n'est pas touche), refaite seulement quand la base a change.
-let cache = { cle: null, total: 0 };
-
-function cleVersion() {
-  const v = db
-    .prepare(
-      `SELECT (SELECT MAX(rowid) FROM job_results) AS r,
-              (SELECT COUNT(*) FROM jobs) AS j,
-              (SELECT COALESCE(SUM(checked), 0) FROM jobs) AS c`
-    )
-    .get();
-  return `${v.r}:${v.j}:${v.c}`;
-}
-
-function derniers() {
-  const cle = cleVersion();
-  if (cle === cache.cle) return;
-  db.exec("BEGIN");
-  try {
-    db.exec(`DROP TABLE IF EXISTS temp.derniers;
-      CREATE TEMP TABLE derniers AS ${LATEST}
-        SELECT tracking_number, milestone, rank, last_label, last_event_at, event_ts, delivery_date
-        FROM latest WHERE rn = 1;
-      CREATE INDEX temp.derniers_libelle ON derniers(last_label, event_ts);
-      CREATE INDEX temp.derniers_statut ON derniers(milestone, event_ts);`);
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
-  cache = { cle, total: db.prepare("SELECT COUNT(DISTINCT tracking_number) AS n FROM job_results").get().n, memo: {} };
-}
-
-// un regroupement sur toute la table, garde tant que la base n'a pas change
 function retenu(nom, calcule) {
-  derniers();
-  if (!(nom in cache.memo)) cache.memo[nom] = calcule();
-  return cache.memo[nom];
+  const { data_version: version } = db.prepare("PRAGMA data_version").get();
+  if (version !== garde.version) garde = { version };
+  return (garde[nom] ??= calcule());
 }
 
 function decorate(row) {
@@ -159,7 +120,7 @@ function labels() {
               MAX(COALESCE(event_ts, 0)) AS last_ts,
               last_event_at,
               milestone
-       FROM derniers
+       FROM numeros
        GROUP BY last_label
        ORDER BY last_ts DESC`
     )
@@ -173,102 +134,100 @@ function summary() {
   return retenu("summary", () => db
     .prepare(
       `SELECT milestone, COUNT(*) AS count, MIN(rank) AS rank, MAX(event_ts) AS last_ts
-       FROM derniers
+       FROM numeros
        GROUP BY milestone ORDER BY rank`
     )
     .all()
     .map(decorate));
 }
 
-const JOUR = /^\d{4}-\d{2}-\d{2}$/;
+const JOUR_MS = 24 * 3600 * 1000;
 
-// Minuit, heure de Paris, du jour AAAA-MM-JJ, en ms ; null si invalide.
-function minuitParis(jour) {
-  if (!JOUR.test(jour || "")) return null;
-  const utc = Date.parse(`${jour}T00:00:00Z`);
-  if (Number.isNaN(utc)) return null;
-  // decalage de Paris ce jour-la : +1 h l'hiver, +2 h l'ete
-  const paris = Date.parse(new Date(utc).toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).replace(" ", "T") + "Z");
-  return utc - (paris - utc);
-}
+// Les dates inconnues passent toujours a la fin ; le numero departage, sinon
+// deux pages successives pourraient se recouvrir. (En DESC, SQLite met deja
+// les NULL a la fin, et peut suivre l'index.)
+const TRIS = {
+  recent: "event_ts DESC, tracking_number DESC",
+  ancien: "event_ts IS NULL, event_ts, tracking_number",
+  depot_recent: "depot_ts DESC, tracking_number DESC",
+  depot_ancien: "depot_ts IS NULL, depot_ts, tracking_number",
+};
 
-function lendemain(jour) {
-  const d = new Date(`${jour}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
+// Les numeros d'un statut ou d'un libelle. `jours` : sans nouvelle actualisation
+// depuis au moins ce nombre de jours. sansDepot : combien n'ont pas de date de
+// depot connue, pour le dire quand on trie dessus (0 sinon).
+function liste({ statut, label = null, jours = 0, tri = "recent", limit = 200, offset = 0 } = {}) {
+  if (!isReady()) return { rows: [], total: 0, sansDepot: 0 };
+  let where = statut ? "milestone = ?" : "last_label IS ?";
+  const args = [statut || label];
+  if (jours > 0) {
+    where += " AND event_ts <= ?";
+    args.push(Date.now() - jours * JOUR_MS);
+  }
+  const ordre = Object.hasOwn(TRIS, tri) ? TRIS[tri] : TRIS.recent;
 
-// Les numeros portant un libelle donne, du plus recent au plus ancien ;
-// du / au (jours de Paris, inclus) bornent la date de l'evenement.
-function byLabel(label, { limit = 200, offset = 0, du, au } = {}) {
-  if (!isReady()) return { rows: [], total: 0 };
-  derniers();
+  const manque = ordre.startsWith("depot") ? "COUNT(*) - COUNT(depot_ts)" : "0";
 
-  const debut = minuitParis(du);
-  const fin = JOUR.test(au || "") ? minuitParis(lendemain(au)) : null;
-  const where = "last_label IS ? AND (? IS NULL OR event_ts >= ?) AND (? IS NULL OR event_ts < ?)";
-  const args = [label, debut, debut, fin, fin];
-
-  const total = db.prepare(`SELECT COUNT(*) AS n FROM derniers WHERE ${where}`).get(...args).n;
+  const { total, sansDepot } = db.prepare(`SELECT COUNT(*) AS total, ${manque} AS sansDepot FROM numeros WHERE ${where}`).get(...args);
   const rows = db
     .prepare(
-      `SELECT tracking_number, milestone, last_label, last_event_at, event_ts, delivery_date
-       FROM derniers WHERE ${where}
-       ORDER BY COALESCE(event_ts, 0) DESC
+      `SELECT tracking_number, milestone, last_label, last_event_at, event_ts, delivery_date, depot_label, depot_at
+       FROM numeros WHERE ${where}
+       ORDER BY ${ordre}
        LIMIT ? OFFSET ?`
     )
     .all(...args, limit, offset);
 
-  return { total, rows: rows.map(decorate) };
+  return { total, sansDepot, rows: rows.map(decorate) };
 }
 
 // Categories qu'il vaut la peine de reinterroger : un colis livre ou clos ne
 // bougera plus, le redemander gaspille le quota.
 const RECHECKABLE = ["pending", "info_received", "in_transit", "out_for_delivery"];
 
-// Un suivi sans nouvel evenement depuis une semaine ne bougera plus : on ne le
-// redemande pas. Sans date d'evenement, on ne sait pas : il reste.
-const FIGE_MS = 7 * 24 * 3600 * 1000;
+// Un suivi sans nouvel evenement depuis une semaine ne bougera sans doute plus :
+// on ne le redemande que si on le demande expres (tout). Sans date d'evenement,
+// on ne sait pas : il reste.
+const FIGE_MS = 7 * JOUR_MS;
 const PAS_FIGE = "(event_ts IS NULL OR event_ts >= ?)";
 
-// Combien de numeros sont reinterrogeables, par categorie.
+// Combien de numeros sont reinterrogeables, par categorie : count sans les
+// immobiles, tous avec.
 function recheckable() {
   if (!isReady()) return [];
-  derniers();
   const marks = RECHECKABLE.map(() => "?").join(",");
   return db
     .prepare(
-      `SELECT milestone, COUNT(*) AS count, MIN(rank) AS rank
-       FROM derniers WHERE milestone IN (${marks}) AND ${PAS_FIGE}
+      `SELECT milestone, SUM(${PAS_FIGE}) AS count, COUNT(*) AS tous, MIN(rank) AS rank
+       FROM numeros WHERE milestone IN (${marks})
        GROUP BY milestone ORDER BY rank`
     )
-    .all(...RECHECKABLE, Date.now() - FIGE_MS)
+    .all(Date.now() - FIGE_MS, ...RECHECKABLE)
     .map(decorate);
 }
 
-// Les numeros eux-memes, pour une ou plusieurs categories. Les plus anciennement
-// actualises d'abord : ce sont eux qui ont le plus de chances d'avoir bouge.
-function numbersToRecheck(milestones) {
+// Les numeros eux-memes, pour une ou plusieurs categories. Les moins recemment
+// verifies d'abord : relancer un passage interrompu (arret, redemarrage) reprend
+// la ou il en etait.
+function numbersToRecheck(milestones, { tout = false } = {}) {
   if (!isReady()) return [];
   const wanted = (milestones || []).filter((m) => RECHECKABLE.includes(m));
   if (wanted.length === 0) return [];
-  derniers();
   const marks = wanted.map(() => "?").join(",");
   return db
     .prepare(
-      `SELECT tracking_number FROM derniers
-       WHERE milestone IN (${marks}) AND ${PAS_FIGE}
-       ORDER BY COALESCE(event_ts, 0) ASC`
+      `SELECT tracking_number FROM numeros
+       WHERE milestone IN (${marks}) ${tout ? "" : `AND ${PAS_FIGE}`}
+       ORDER BY verifie_ts, event_ts`
     )
-    .all(...wanted, Date.now() - FIGE_MS)
+    .all(...wanted, ...(tout ? [] : [Date.now() - FIGE_MS]))
     .map((r) => r.tracking_number);
 }
 
 // Total de numeros distincts deja verifies, toutes verifications confondues.
 function totalChecked() {
   if (!isReady()) return 0;
-  derniers();
-  return cache.total;
+  return db.prepare("SELECT n FROM suivi_total").get().n;
 }
 
 // Recherche d'un numero precis, avec tout son historique de verifications.
@@ -288,20 +247,19 @@ function search(query) {
     .map(decorate);
 }
 
-// Etat des verifications : celles en cours d'abord, avec de quoi afficher une
-// progression honnete (rien n'est extrapole, tout vient du bot).
-function jobs(limit = 30) {
+// Les verifications en cours, avec de quoi afficher une progression honnete
+// (rien n'est extrapole, tout vient du bot).
+function jobs() {
   if (!isReady()) return [];
   return db
     .prepare(
       `SELECT j.*,
               (SELECT COUNT(*) FROM job_results r WHERE r.job_id = j.id AND r.found = 1) AS found,
               (SELECT COUNT(*) FROM job_results r WHERE r.job_id = j.id AND r.found = 0) AS missing
-       FROM jobs j
-       ORDER BY (j.state = 'running') DESC, j.started_at DESC
-       LIMIT ?`
+       FROM jobs j WHERE j.state = 'running'
+       ORDER BY j.started_at DESC`
     )
-    .all(limit)
+    .all()
     .map((job) => {
       const started = Date.parse(job.started_at);
       const finished = job.finished_at ? Date.parse(job.finished_at) : Date.now();
@@ -324,7 +282,7 @@ module.exports = {
   status,
   labels,
   summary,
-  byLabel,
+  liste,
   search,
   jobs,
   recheckable,

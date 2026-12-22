@@ -2,7 +2,8 @@
 // Lecture des verifications faites par le bot de suivi. Rien n'est recalcule
 // ici : ce qui s'affiche est ce que le bot a releve, tel quel.
 
-const suiviState = { labels: [], label: null, rows: [], total: 0, timer: null };
+// cible : ce que la page de detail montre, un statut ou un libelle
+const suiviState = { labels: [], recheck: {}, cible: null, rows: [], total: 0, timer: null, charge: false, relance: null, demande: 0 };
 
 const MILESTONE_FR = {
   delivered: "Livré",
@@ -34,7 +35,22 @@ function suiviDuration(seconds) {
 }
 
 async function loadSuivi() {
-  const data = await fetchJSON("/api/suivi/overview");
+  clearTimeout(suiviState.relance);
+  if (!suiviState.charge) for (const id of ["suivi-summary", "suivi-labels"]) $(id).innerHTML = squelettes(4);
+
+  let data;
+  try {
+    data = await fetchJSON("/api/suivi/overview");
+  } catch (err) {
+    // une page vide ne dit rien : on l'annonce, et on reessaie tant qu'on y est
+    if (!suiviState.charge) {
+      $("suivi-summary").innerHTML = vide("alert", "Suivi injoignable", "Nouvel essai automatique…");
+      $("suivi-labels").innerHTML = "";
+    }
+    suiviState.relance = setTimeout(() => currentView === "suivi" && loadSuivi(), 4000);
+    return;
+  }
+  suiviState.charge = true;
 
   if (!data.ready) {
     $("suivi-total").textContent = "Base introuvable";
@@ -49,6 +65,7 @@ async function loadSuivi() {
   $("suivi-total").textContent = pluriel(total, "numéro vérifié", "numéros vérifiés");
   $("suivi-link-count").textContent = pluriel(total, "numéro vérifié", "numéros vérifiés");
 
+  suiviState.recheck = Object.fromEntries(data.recheckable.map((r) => [r.milestone, r]));
   renderSuiviSummary(data.summary);
   renderSuiviLabels(data.labels);
   renderSuiviDonut(data.labels);
@@ -78,40 +95,55 @@ function watchForExternal() {
   }, 3000);
 }
 
-// Un colis livre ou cloture ne bougera plus : seules ces categories meritent
-// d'etre reinterrogees, et le bouton n'apparait que sur celles-la.
-const RECHECKABLE = new Set(["pending", "info_received", "in_transit", "out_for_delivery"]);
-
 function renderSuiviSummary(summary) {
   const box = $("suivi-summary");
+  // seules les categories non finales reviennent de l'API : un colis livre ou
+  // cloture ne bougera plus
+  $("suivi-tout-reverifier").hidden = Object.keys(suiviState.recheck).length === 0;
   if (!summary || summary.length === 0) {
     box.innerHTML = vide("inbox", "Rien à afficher");
     return;
   }
-  rendListe(box, summary, {
+  rendListe(box, summary.map((m) => ({ ...m, relance: suiviState.recheck[m.milestone] })), {
     cle: (m) => m.milestone,
     videHtml: "",
     html: (m) => {
-      const relance = RECHECKABLE.has(m.milestone)
-        ? `<button class="btn btn-icon btn-sm btn-ghost" data-recheck="${escapeAttr(m.milestone)}" type="button"
-             aria-label="Revérifier ces ${entier(m.count)} numéros" title="Revérifier">${ico("refresh")}</button>`
-        : `<span class="slot" aria-hidden="true"></span>`;
-      return `<div class="lrow ${ms(m.milestone)}" data-key="${escapeAttr(m.milestone)}">
+      const cle = escapeAttr(m.milestone);
+      const r = m.relance;
+      const boutons = r
+        ? `<div class="suivi-relance">
+            ${r.count > 0 && r.count < r.tous ? `<button class="btn btn-sm btn-ghost" data-recheck="${cle}" type="button"
+              title="Revérifier ceux qui ont bougé depuis moins d'une semaine">${ico("refresh")}<span>Récents (${entier(r.count)})</span></button>` : ""}
+            <button class="btn btn-sm btn-ghost" data-recheck="${cle}" data-tout="1" type="button"
+              title="Revérifier tous, même sans mouvement depuis une semaine">${ico("refresh")}<span>Tous (${entier(r.tous)})</span></button>
+          </div>`
+        : "";
+      return `<div class="lrow lrow-pick ${ms(m.milestone)}" data-suivi-statut="${cle}" data-key="${cle}" role="button" tabindex="0">
         <span class="ms-dot"></span>
-        <div class="lrow-main"><div class="lrow-title">${escapeHtml(m.milestoneLabel)}</div></div>
-        <div class="lrow-actions"><span class="ms-count">${entier(m.count)}</span>${relance}</div>
+        <div class="lrow-main"><div class="lrow-title">${escapeHtml(m.milestoneLabel)}</div>${boutons}</div>
+        <div class="lrow-actions"><span class="ms-count">${entier(m.count)}</span>${ico("chevron-right", "lrow-chev")}</div>
       </div>`;
     },
   });
 }
 
-$("suivi-summary").addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-recheck]");
-  if (!btn) return;
-  agir(
-    btn,
+// 10 numeros par seconde, le plafond de La Poste : au-dela de quelques minutes,
+// on annonce la duree avant de partir.
+async function reverifie(bouton, milestones, tout) {
+  const n = milestones.reduce((t, m) => t + (suiviState.recheck[m]?.[tout ? "tous" : "count"] || 0), 0);
+  if (n > 2000) {
+    const ok = await confirmer({
+      titre: `Revérifier ${entier(n)} numéros ?`,
+      message: `Compte environ ${suiviDuration(Math.round(n / 10))}. Tu peux arrêter à tout moment : la fois suivante reprend par ceux qui n'ont pas été revus.`,
+      action: "Revérifier",
+    });
+    if (!ok) return;
+  }
+  await agir(
+    bouton,
     async () => {
-      await postJSON("/api/suivi/recheck", { milestones: [btn.dataset.recheck] });
+      const res = await postJSON("/api/suivi/recheck", { milestones, tout });
+      if (res.queued > 0) toast(`Vérification en cours : celle-ci passe en file d'attente (${res.queued}).`, "info");
       live.since = 0;
       live.shown = 0;
       startLiveWatch();
@@ -119,7 +151,31 @@ $("suivi-summary").addEventListener("click", (e) => {
     },
     { succes: "Revérification lancée" }
   );
-});
+}
+
+$("suivi-tout-reverifier").addEventListener("click", (e) => reverifie(e.currentTarget, Object.keys(suiviState.recheck), true));
+
+function clicStatut(e) {
+  const btn = e.target.closest("[data-recheck]");
+  if (btn) {
+    if (e.type === "click") reverifie(btn, [btn.dataset.recheck], Boolean(btn.dataset.tout));
+    return;
+  }
+  const row = e.target.closest("[data-suivi-statut]");
+  if (!row || !toucheOuvre(e)) return;
+  const statut = row.dataset.suiviStatut;
+  ouvreDetail({ params: { statut }, titre: MILESTONE_FR[statut] || statut, sous: "Toutes les actualisations de ce statut" });
+}
+$("suivi-summary").addEventListener("click", clicStatut);
+$("suivi-summary").addEventListener("keydown", clicStatut);
+
+// un clic, ou Entree / Espace au clavier
+function toucheOuvre(e) {
+  if (e.type !== "keydown") return true;
+  if (e.key !== "Enter" && e.key !== " ") return false;
+  e.preventDefault();
+  return true;
+}
 
 function renderSuiviLabels(labels) {
   suiviState.labels = labels;
@@ -150,49 +206,58 @@ function renderSuiviLabels(labels) {
 
 function ouvreLibelle(e) {
   const row = e.target.closest("[data-suivi-label]");
-  if (!row) return;
-  if (e.type === "keydown") {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-  }
-  openSuiviLabel(suiviState.labels[Number(row.dataset.suiviLabel)]);
+  if (!row || !toucheOuvre(e)) return;
+  const l = suiviState.labels[Number(row.dataset.suiviLabel)];
+  if (l) ouvreDetail({ params: { label: l.label ?? "" }, titre: MILESTONE_FR[l.milestone] || "Détail", sous: l.label || "(sans libellé)" });
 }
 $("suivi-labels").addEventListener("click", ouvreLibelle);
 $("suivi-labels").addEventListener("keydown", ouvreLibelle);
 
-async function openSuiviLabel(label) {
-  if (!label) return;
-  suiviState.label = label;
-  suiviState.rows = [];
+function ouvreDetail(cible) {
+  suiviState.cible = cible;
   switchView("suivi-detail");
-
-  $("suivi-detail-title").textContent = MILESTONE_FR[label.milestone] || "Détail";
-  $("suivi-detail-label").textContent = label.label || "(sans libellé)";
-  $("suivi-detail-count").textContent = "—";
-  $("suivi-du").value = "";
-  $("suivi-au").value = "";
-  $("suivi-rows").innerHTML = squelettes(4);
-  $("suivi-rows")._signatures = null;
-  await loadSuiviRows(true);
+  $("suivi-detail-title").textContent = cible.titre;
+  $("suivi-detail-label").textContent = cible.sous;
+  $("suivi-filtres").reset();
+  rechargeDetail();
 }
 
-// le libelle ouvert, borne par les dates choisies
-function paramsLibelle(plus) {
-  const params = new URLSearchParams({ label: suiviState.label.label ?? "", ...plus });
-  if ($("suivi-du").value) params.set("du", $("suivi-du").value);
-  if ($("suivi-au").value) params.set("au", $("suivi-au").value);
+function rechargeDetail() {
+  suiviState.rows = [];
+  $("suivi-detail-count").textContent = "—";
+  $("suivi-note").hidden = true;
+  $("suivi-more").hidden = true;
+  $("suivi-rows").innerHTML = squelettes(4);
+  $("suivi-rows")._signatures = null;
+  loadSuiviRows(true).catch(() => {
+    $("suivi-rows").innerHTML = vide("alert", "Liste injoignable", "Change un filtre ou rouvre ce statut pour réessayer.");
+  });
+}
+
+// le statut ou le libelle ouvert, avec le filtre et le tri choisis
+function paramsDetail(plus) {
+  const params = new URLSearchParams({ ...suiviState.cible.params, tri: $("suivi-tri").value, ...plus });
+  const jours = Number($("suivi-jours").value);
+  if (jours > 0) params.set("jours", jours);
   return params;
 }
 
+const triDepot = () => $("suivi-tri").value.startsWith("depot");
+
 async function loadSuiviRows(reset = false) {
+  const demande = ++suiviState.demande;
   const offset = reset ? 0 : suiviState.rows.length;
-  const data = await fetchJSON(`/api/suivi/label?${paramsLibelle({ limit: 200, offset })}`);
+  const data = await fetchJSON(`/api/suivi/label?${paramsDetail({ limit: 200, offset })}`);
+  // un filtre change entre-temps : sa reponse a lui fait foi
+  if (demande !== suiviState.demande) return;
 
   suiviState.rows = reset ? data.rows : [...suiviState.rows, ...data.rows];
   suiviState.total = data.total;
 
   $("suivi-detail-count").textContent = `${entier(suiviState.rows.length)} sur ${pluriel(data.total, "numéro", "numéros")}`;
   $("suivi-more").hidden = suiviState.rows.length >= data.total;
+  $("suivi-note").hidden = !triDepot() || data.sansDepot === 0;
+  $("suivi-note").textContent = `${pluriel(data.sansDepot, "numéro", "numéros")} sans date de dépôt connue, en fin de liste : elle se remplit à la prochaine vérification.`;
 
   rendListe($("suivi-rows"), suiviState.rows, {
     cle: (r) => r.tracking_number,
@@ -203,7 +268,8 @@ async function loadSuiviRows(reset = false) {
         <span class="ms-dot"></span>
         <div class="lrow-main">
           <div class="lrow-title suivi-row-num">${escapeHtml(r.tracking_number)}</div>
-          <div class="lrow-sub">${suiviDate(r.last_event_at)}</div>
+          ${suiviState.cible.params.statut ? `<div class="lrow-sub">${escapeHtml(r.last_label || "(sans libellé)")}</div>` : ""}
+          <div class="lrow-sub">Actualisé ${suiviDate(r.last_event_at)}${r.depot_at ? ` · <span title="${escapeAttr(r.depot_label || "")}">${suiviDepot(r)}</span>` : ""}</div>
         </div>
         <button class="btn btn-icon btn-sm btn-ghost" data-suivi-copy="${i}" type="button" aria-label="Copier ${escapeAttr(r.tracking_number)}">${ico("copy")}</button>
       </div>`;
@@ -213,15 +279,21 @@ async function loadSuiviRows(reset = false) {
 
 $("suivi-more").addEventListener("click", (e) => agir(e.currentTarget, () => loadSuiviRows(false)));
 
-$("suivi-dates").addEventListener("change", () => loadSuiviRows(true).catch(() => {}));
-// « Effacer » vide les champs juste apres l'evenement
-$("suivi-dates").addEventListener("reset", () => setTimeout(() => suiviState.label && loadSuiviRows(true).catch(() => {})));
-$("suivi-dates").addEventListener("submit", (e) => e.preventDefault());
+let attenteFiltre = null;
+$("suivi-filtres").addEventListener("input", () => {
+  clearTimeout(attenteFiltre);
+  attenteFiltre = setTimeout(rechargeDetail, 300);
+});
+$("suivi-filtres").addEventListener("submit", (e) => e.preventDefault());
+
+// la 2e actualisation est presque toujours le depot ; sinon on ne le pretend pas
+const suiviDepot = (r) => `${/dépos/i.test(r.depot_label || "") ? "déposé" : "2e actualisation"} ${suiviDate(r.depot_at)}`;
 
 // Ce qu'on copie : le numero, la date de la derniere actualisation, et ce
 // qu'elle dit. Les trois ensemble, c'est ce qui se colle dans un message.
 function suiviLine(row) {
-  return `${row.tracking_number} — ${suiviDate(row.last_event_at)} — ${row.last_label || ""}`.trim();
+  const depot = triDepot() && row.depot_at ? ` — ${suiviDepot(row)}` : "";
+  return `${row.tracking_number} — ${suiviDate(row.last_event_at)} — ${row.last_label || ""}${depot}`.trim();
 }
 
 async function copyText(text, button, message = "Copié") {
@@ -253,7 +325,7 @@ $("suivi-rows").addEventListener("click", (e) => {
 // Copie toute la liste (dates comprises), pas seulement les lignes affichees.
 async function toutesLesLignes() {
   if (suiviState.rows.length >= suiviState.total) return suiviState.rows;
-  return (await fetchJSON(`/api/suivi/label?${paramsLibelle({ tout: 1, limit: suiviState.total })}`)).rows;
+  return (await fetchJSON(`/api/suivi/label?${paramsDetail({ tout: 1, limit: suiviState.total })}`)).rows;
 }
 
 $("suivi-copy-all").addEventListener("click", async (e) => {
@@ -279,12 +351,14 @@ $("suivi-detail-back").addEventListener("click", () => switchView("suivi"));
 // courir derriere la realite. Un compteur qui bondit ne dit rien du rythme ;
 // un compteur qui defile, si.
 
-const live = { since: 0, timer: null, shown: 0, target: 0, raf: null, queue: [], popping: false };
+const live = { since: 0, timer: null, shown: 0, target: 0, raf: null, queue: [], popping: false, fin: null };
 
 function startLiveWatch() {
   $("suivi-live").hidden = false;
   $("suivi-idle").hidden = true;
   clearInterval(live.timer);
+  clearTimeout(live.fin);
+  live.fin = null;
   live.timer = setInterval(pollLive, 700);
   pollLive();
   tickCounter();
@@ -306,6 +380,7 @@ async function pollLive() {
   } catch (err) {
     return;
   }
+  if (live.fin || !live.timer) return; // la fin est deja annoncee
   if (!data.job) return stopLiveWatch();
 
   const job = data.job;
@@ -339,11 +414,14 @@ async function pollLive() {
   drainToasts();
 
   if (!data.running) {
-    // on laisse l'animation finir sa course avant de rendre la main
-    setTimeout(() => {
+    // on laisse l'animation finir sa course avant de rendre la main -- une
+    // seule fois : la page se rechargeait 4 fois a chaque fin
+    clearInterval(live.timer);
+    live.fin = setTimeout(() => {
+      live.fin = null;
       if (!job.fatalError && !job.cancelled) eclat($("suivi-counter"), { nombre: 18, force: 1.2 });
       stopLiveWatch();
-      loadSuivi().catch(() => {});
+      loadSuivi();
     }, 2500);
   }
 }

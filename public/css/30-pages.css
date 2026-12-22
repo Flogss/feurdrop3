@@ -706,8 +706,13 @@ body.locker-ouvert { overflow: hidden; }
 
 .suivi-add { display: flex; flex-direction: column; gap: 10px; }
 .suivi-suite { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; }
-.suivi-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
-.suivi-dates label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.suivi-relance { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 2px 0 0 -10px; }
+.suivi-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.suivi-filtres label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.suivi-filtres input { width: 76px; }
+.suivi-filtres select { flex: 1 1 260px; width: auto; max-width: 380px; min-width: 0; }
+.suivi-rows .lrow-sub { white-space: normal; }
+.suivi-note { margin-top: 10px; font-size: 13px; color: var(--text-3); }
 .suivi-drop {
   position: relative;
   display: flex;

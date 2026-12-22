@@ -45,6 +45,11 @@ export const rankOf = (milestone) => STATUS_RANK[milestone] ?? 50;
 // Les codes événement « distribué/livré » de l'API commencent par DI.
 const DELIVERED_CODE = /^DI/i;
 
+// « Votre Colissimo va bientôt nous être confié » : l'étiquette existe, le colis
+// n'a pas encore été vu. La 2e actualisation (le dépôt, en général) est la
+// première qui n'est pas celle-là.
+const estAnnonce = (e) => /^DR1$/i.test(e?.code ?? '') || /va bientôt nous être confié/i.test(e?.label ?? '');
+
 /**
  * @param {object|null} shipment  bloc `shipment` de la réponse Okapi
  * @returns statut agrégé + indicateurs booléens
@@ -59,6 +64,8 @@ export function interpret(shipment) {
       lastLabel: null,
       lastCode: null,
       lastEventAt: null,
+      depotLabel: null,
+      depotAt: null,
       deliveryDate: null,
       stepId: 0,
       product: null,
@@ -74,6 +81,7 @@ export function interpret(shipment) {
       (b.order ?? 0) - (a.order ?? 0),
   );
   const last = sorted[0] ?? null;
+  const depot = sorted.findLast((e) => e?.date && !estAnnonce(e)) ?? null;
 
   const timeline = Array.isArray(shipment.timeline) ? shipment.timeline : [];
   const maxStep = timeline.reduce((m, s) => (s?.status && s?.id > m ? s.id : m), 0);
@@ -104,6 +112,8 @@ export function interpret(shipment) {
     lastLabel: last?.label ?? null,
     lastCode: last?.code ?? null,
     lastEventAt: last?.date ?? null,
+    depotLabel: depot?.label ?? null,
+    depotAt: depot?.date ?? null,
     deliveryDate: shipment.deliveryDate ?? null,
     stepId: maxStep,
     product: shipment.product ?? null,

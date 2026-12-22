@@ -89,7 +89,13 @@ async function startSuiviBot() {
     // depasse : deux limiteurs a 10/s feraient 20/s. Un seul robinet.
     bot.limiter = await sharedLimiter();
 
+    bot.store.fermeOrphelins();
     bot.store = tapStore(bot.store);
+    // « Arrêter » sur le site arrete aussi une verification lancee dans Telegram
+    engine.arretExterne((id) => {
+      const job = bot.jobs.get(id);
+      if (job) job.cancelled = true;
+    });
 
     console.log(
       `[suivi] ${dbFile} (${existed ? "existante" : "NOUVELLE"}) · ${allowed.length} chat(s) autorise(s) · ${PER_SECOND}/s`

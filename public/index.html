@@ -756,6 +756,9 @@
         <article class="card">
           <header class="card-head">
             <h2>Par statut</h2>
+            <button class="btn btn-sm btn-secondary" id="suivi-tout-reverifier" type="button" hidden>
+              <svg class="icon"><use href="#i-refresh"/></svg><span>Tout revérifier</span>
+            </button>
           </header>
           <div id="suivi-summary" class="list"></div>
         </article>
@@ -790,11 +793,19 @@
 
       <article class="card">
         <p class="detail-label" id="suivi-detail-label">—</p>
-        <form class="suivi-dates" id="suivi-dates">
-          <label>Du <input class="field field-sm" type="date" id="suivi-du" /></label>
-          <label>Au <input class="field field-sm" type="date" id="suivi-au" /></label>
-          <button class="btn btn-sm btn-ghost" type="reset">Effacer</button>
+        <form class="suivi-filtres" id="suivi-filtres">
+          <label>Pas actualisé depuis
+            <input class="field field-sm" type="number" id="suivi-jours" min="0" max="3650" inputmode="numeric" placeholder="0" list="suivi-jours-choix" /> jours
+          </label>
+          <datalist id="suivi-jours-choix"><option value="7"></option><option value="10"></option><option value="15"></option><option value="30"></option></datalist>
+          <select class="field field-sm" id="suivi-tri" aria-label="Trier par">
+            <option value="recent">Actualisation : récente d'abord</option>
+            <option value="ancien">Actualisation : ancienne d'abord</option>
+            <option value="depot_recent">Dépôt (2e actu.) : récent d'abord</option>
+            <option value="depot_ancien">Dépôt (2e actu.) : ancien d'abord</option>
+          </select>
         </form>
+        <p class="suivi-note" id="suivi-note" hidden></p>
         <div class="actions-row">
           <button class="btn btn-primary" id="suivi-copy-all" type="button">
             <svg class="icon"><use href="#i-copy"/></svg><span>Tout copier</span>

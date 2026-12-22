@@ -68,6 +68,10 @@ async function parse(text) {
 async function startCheck({ numbers, source = "dashboard" }) {
   if (!Array.isArray(numbers) || numbers.length === 0) throw new Error("aucun numero a verifier");
 
+  // avant de regarder si une autre tourne : attendre ici apres coup laissait
+  // deux demandes simultanees partir ensemble
+  const { store: st, client: cl, limiter: lim, jobs } = await resources();
+
   // Une verification en cours ne fait plus echouer la suivante : elle attend
   // son tour. Le debit est de toute facon plafonne, les lancer ensemble ne
   // ferait rien gagner.
@@ -76,7 +80,6 @@ async function startCheck({ numbers, source = "dashboard" }) {
     return { queued: queued.length, total: numbers.length, source };
   }
 
-  const { store: st, client: cl, limiter: lim, jobs } = await resources();
   const id = jobs.newJobId();
   st.create({
     id,
@@ -142,7 +145,10 @@ function startNextQueued() {
   if (!next) return;
   // on laisse l'ecran afficher la fin du passage precedent avant d'enchainer
   setTimeout(() => {
-    startCheck(next).catch((err) => console.error("[suivi] file d'attente :", err.message));
+    startCheck(next).catch((err) => {
+      console.error("[suivi] file d'attente :", err.message);
+      startNextQueued();
+    });
   }, 2500);
 }
 
@@ -191,11 +197,17 @@ function noteExternalFinish(jobId, state) {
   current.state = state;
   current.finishedAt = Date.now();
   current.done = true;
+  // une verification du site a pu se mettre en attente derriere celle-ci
+  startNextQueued();
 }
+
+let annuleExterne = () => {};
+const arretExterne = (fn) => (annuleExterne = fn);
 
 function cancel() {
   if (!isRunning()) return false;
   current.cancelled = true;
+  if (current.external) annuleExterne(current.id);
   return true;
 }
 
@@ -263,6 +275,7 @@ module.exports = {
   parse,
   sharedLimiter,
   adoptExternal,
+  arretExterne,
   noteExternalResult,
   noteExternalFinish,
   PER_SECOND,

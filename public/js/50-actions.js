@@ -43,6 +43,7 @@ document.addEventListener("visibilitychange", () => {
   rafraichitEnFond();
 });
 window.addEventListener("focus", () => markSeen(true));
+window.addEventListener("online", rafraichitEnFond);
 
 // Ce que chaque ecran relit. Le rafraichissement ne recharge que l'ecran
 // affiche. Les rafraichissements de fond n'animent jamais les graphiques : la
@@ -71,6 +72,10 @@ async function verifieCommandes() {
   if (noteEnAttente(s.pendingCount) && currentView === "imprime") loadImprime().catch(() => {});
 }
 
+// Au reveil de l'appareil, le reseau met un instant a revenir : un premier echec
+// se retente en silence, le second seulement s'annonce.
+let echecsReseau = 0;
+
 async function refreshAll() {
   // app en arriere-plan : rien a afficher, rien a recharger
   if (document.visibilityState !== "visible") return;
@@ -79,11 +84,13 @@ async function refreshAll() {
   if (!charge) return;
   try {
     await Promise.all(charge());
+    echecsReseau = 0;
     enLigne(true);
   } catch (err) {
     // une erreur reseau, c'est le serveur injoignable ; une erreur HTTP, c'est
     // une requete refusee : le site reste en ligne
-    enLigne(!(err instanceof ErreurReseau));
+    echecsReseau = err instanceof ErreurReseau ? echecsReseau + 1 : 0;
+    if (echecsReseau !== 1) enLigne(echecsReseau === 0);
     throw err;
   }
 }

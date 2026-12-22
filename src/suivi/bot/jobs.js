@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { interpret, rankOf } from './status.js';
 import { mapPool } from './util.js';
+import schema from '../schema.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS jobs (
@@ -39,12 +40,36 @@ CREATE INDEX IF NOT EXISTS idx_results_sort ON job_results(job_id, found, rank, 
 
 export const newJobId = () => randomBytes(4).toString('hex'); // 8 caractères : tient dans callback_data
 
+function millis(date) {
+  const ts = date ? Date.parse(date) : NaN;
+  return Number.isFinite(ts) ? ts : null;
+}
+
 export class JobStore {
   constructor(file = 'data/suivi.db') {
     mkdirSync(dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
     this.db.exec('PRAGMA journal_mode = WAL;');
+    // en WAL, NORMAL ne risque pas la base et evite une attente disque par numero
+    this.db.exec('PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
     this.db.exec(SCHEMA);
+    schema.prepareEtat(this.db);
+    this._vu = this.db.prepare('INSERT OR IGNORE INTO vus (tracking_number) VALUES (?)');
+    this._total = this.db.prepare('UPDATE suivi_total SET n = n + 1');
+    // une actualisation plus ancienne que celle connue ne remplace rien
+    this._etat = this.db.prepare(
+      `INSERT INTO numeros (tracking_number, milestone, rank, last_label, last_event_at, event_ts, delivery_date,
+                            depot_label, depot_at, depot_ts)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(tracking_number) DO UPDATE SET
+         milestone = excluded.milestone, rank = excluded.rank, last_label = excluded.last_label,
+         last_event_at = excluded.last_event_at, event_ts = excluded.event_ts, delivery_date = excluded.delivery_date,
+         depot_label = COALESCE(excluded.depot_label, depot_label),
+         depot_at = COALESCE(excluded.depot_at, depot_at),
+         depot_ts = COALESCE(excluded.depot_ts, depot_ts)
+       WHERE COALESCE(excluded.event_ts, 0) >= COALESCE(numeros.event_ts, 0)`,
+    );
+    this._verifie = this.db.prepare('UPDATE numeros SET verifie_ts = ? WHERE tracking_number = ?');
     this._insert = this.db.prepare(
       `INSERT OR REPLACE INTO job_results
        (job_id, tracking_number, milestone, rank, found, last_label, last_event_at, event_ts, delivery_date)
@@ -94,18 +119,36 @@ export class JobStore {
   }
 
   addResult(jobId, trackingNumber, status) {
-    const ts = status.lastEventAt ? Date.parse(status.lastEventAt) : null;
-    this._insert.run(
-      jobId,
-      trackingNumber,
-      status.found ? status.milestone : 'not_found',
-      status.found ? rankOf(status.milestone) : rankOf('not_found'),
-      status.found ? 1 : 0,
-      status.lastLabel ?? null,
-      status.lastEventAt ?? null,
-      Number.isFinite(ts) ? ts : null,
-      status.deliveryDate ?? null,
-    );
+    const ts = millis(status.lastEventAt);
+    const depotTs = millis(status.depotAt);
+    const milestone = status.found ? status.milestone : 'not_found';
+    const commun = [milestone, rankOf(milestone)];
+    const dernier = [status.lastLabel ?? null, status.lastEventAt ?? null, ts, status.deliveryDate ?? null];
+    // l'historique et l'etat courant avancent ensemble, ou pas du tout
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this._insert.run(jobId, trackingNumber, ...commun, status.found ? 1 : 0, ...dernier);
+      if (this._vu.run(trackingNumber).changes) this._total.run();
+      if (status.found) {
+        const depot = depotTs === null ? [null, null, null] : [status.depotLabel ?? null, status.depotAt, depotTs];
+        this._etat.run(trackingNumber, ...commun, ...dernier, ...depot);
+      }
+      this._verifie.run(Date.now(), trackingNumber);
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+
+  /** Au demarrage : un job encore « running » a ete coupe par un redemarrage. */
+  fermeOrphelins() {
+    this.db
+      .prepare(
+        `UPDATE jobs SET state = 'error', finished_at = ?, error_message = 'serveur redémarré'
+         WHERE state = 'running'`,
+      )
+      .run(new Date().toISOString());
   }
 
   /** Compte par statut, dans l'ordre d'affichage. */
