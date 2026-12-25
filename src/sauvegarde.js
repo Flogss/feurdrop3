@@ -51,6 +51,7 @@ const CATEGORIES = [
     garde: (l) => !REGLAGES_SECRETS.test(l.key),
   },
   { table: "journal", nom: "journal", libelle: "journal", ordre: "id" },
+  { table: "expediteurs_telegram", nom: "expediteursTelegram", libelle: "comptes Telegram des expéditeurs", ordre: "telegram_id" },
   {
     // la file des fichiers recus : seulement ce qui n'est pas encore traite
     // (ou en echec) -- le reste n'est qu'un historique technique

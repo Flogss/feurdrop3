@@ -558,6 +558,20 @@ const MIGRATIONS = [
       if (!colonnes.includes("lot")) db.exec("ALTER TABLE paires_special ADD COLUMN lot TEXT");
     },
   },
+  {
+    version: 15,
+    nom: "comptes Telegram des expediteurs",
+    applique(db) {
+      // quel expediteur se cache derriere un compte Telegram : le pseudo change,
+      // pas l'identifiant (voir expediteurTelegram)
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS expediteurs_telegram (
+          telegram_id TEXT PRIMARY KEY,
+          sender_name TEXT NOT NULL
+        )
+      `);
+    },
+  },
 ];
 
 const VERSION_SCHEMA = MIGRATIONS[MIGRATIONS.length - 1].version;

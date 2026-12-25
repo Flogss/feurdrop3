@@ -55,6 +55,7 @@ const {
   setSetting,
 } = require("./reglages");
 const {
+  expediteurTelegram,
   getOrCreateSender,
   updateSenderPrices,
   getDebtsBySender,
@@ -207,6 +208,7 @@ module.exports = {
   setStatsMessageId,
   getSetting,
   setSetting,
+  expediteurTelegram,
   getOrCreateSender,
   updateSenderPrices,
   getDebtsBySender,

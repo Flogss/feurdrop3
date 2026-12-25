@@ -1,10 +1,24 @@
 // Expediteurs : creation, tarifs, dettes, fusions.
 const { db, transaction } = require("./connexion");
 const { journalise, euroTexte, plurielJournal } = require("./journal");
-const { arrondiCentimes, DEFAULT_PRICE, DEFAULT_LIT_PRICE, DEFAULT_BJ_PRICE } = require("./montants");
+const { arrondiCentimes, priceForType, DEFAULT_PRICE, DEFAULT_LIT_PRICE, DEFAULT_BJ_PRICE } = require("./montants");
+
+const nomPropre = (name) => (name || "Inconnu").trim().slice(0, 120) || "Inconnu";
+
+// L'expediteur d'un compte Telegram. Le premier nom vu est retenu avec son
+// identifiant : un changement de pseudo ne cree plus un second expediteur au
+// tarif par defaut, et une fusion faite sur le site vaut aussi pour la suite.
+function expediteurTelegram(telegramId, nom) {
+  const id = String(telegramId);
+  const connu = db.prepare("SELECT sender_name FROM expediteurs_telegram WHERE telegram_id = ?").get(id);
+  if (connu) return connu.sender_name;
+  const clean = nomPropre(nom);
+  db.prepare("INSERT INTO expediteurs_telegram (telegram_id, sender_name) VALUES (?, ?)").run(id, clean);
+  return clean;
+}
 
 function getOrCreateSender(name) {
-  const clean = (name || "Inconnu").trim().slice(0, 120) || "Inconnu";
+  const clean = nomPropre(name);
   const existing = db.prepare("SELECT * FROM senders WHERE name = ?").get(clean);
   if (existing) return existing;
   db.prepare("INSERT INTO senders (name, price, lit_price, bj_price) VALUES (?, ?, ?, ?)").run(
@@ -14,6 +28,20 @@ function getOrCreateSender(name) {
     DEFAULT_BJ_PRICE
   );
   return db.prepare("SELECT * FROM senders WHERE name = ?").get(clean);
+}
+
+// Les colis en attente d'un expediteur, remis a ses tarifs : chaque type suit
+// le sien, plus son poids au prix du kilo ; les prix fixes manuellement via
+// /prix ne sont pas ecrases. Un special suit le tarif normal (montants.js) ;
+// ses codes-barres (images gratuites) ne sont pas « pending » et restent a 0.
+function appliqueTarifs(sender) {
+  const applyTo = db.prepare(
+    `UPDATE colis SET price = round(? + COALESCE(poids_g, 0) / 1000.0 * ?, 2)
+     WHERE status = 'pending' AND price_locked = 0 AND type = ? AND sender_name = ?`
+  );
+  for (const type of ["normal", "special", "lit", "bj"]) {
+    applyTo.run(priceForType(sender, type), sender.kg_price, type, sender.name);
+  }
 }
 
 function updateSenderPrices(id, { price, litPrice, bjPrice, kgPrice }) {
@@ -32,18 +60,7 @@ function updateSenderPrices(id, { price, litPrice, bjPrice, kgPrice }) {
     id
   );
 
-  // chaque type suit son propre tarif, plus son poids au prix du kilo ; les
-  // prix fixes manuellement via /prix ne sont pas ecrases
-  const applyTo = db.prepare(
-    `UPDATE colis SET price = round(? + COALESCE(poids_g, 0) / 1000.0 * ?, 2)
-     WHERE status = 'pending' AND price_locked = 0 AND type = ? AND sender_name = ?`
-  );
-  applyTo.run(nextPrice, nextKgPrice, "normal", current.name);
-  // un special suit le tarif normal (montants.js) ; ses codes-barres (images
-  // gratuites) ne sont pas « pending » et restent a 0
-  applyTo.run(nextPrice, nextKgPrice, "special", current.name);
-  applyTo.run(nextLitPrice, nextKgPrice, "lit", current.name);
-  applyTo.run(nextBjPrice, nextKgPrice, "bj", current.name);
+  appliqueTarifs(db.prepare("SELECT * FROM senders WHERE id = ?").get(id));
   if (
     nextPrice !== current.price ||
     nextLitPrice !== current.lit_price ||
@@ -172,6 +189,10 @@ function mergeSenderInto(sourceId, targetId) {
     if (source.id === target.id) throw new Error("Choisis deux expéditeurs différents");
 
     const moved = deplaceExpediteur(source.name, target.name);
+    // ses prochains fichiers iront aussi a la cible, et ses colis en attente
+    // passent au tarif de la cible
+    db.prepare("UPDATE expediteurs_telegram SET sender_name = ? WHERE sender_name = ?").run(target.name, source.name);
+    appliqueTarifs(target);
     db.prepare("DELETE FROM senders WHERE id = ?").run(source.id);
     journalise("expediteur", `${source.name} fusionné dans ${target.name}`, { detail: plurielJournal(moved, "colis déplacé", "colis déplacés"), nombre: moved });
     return { moved, source: source.name, target: target.name };
@@ -179,6 +200,7 @@ function mergeSenderInto(sourceId, targetId) {
 }
 
 module.exports = {
+  expediteurTelegram,
   getOrCreateSender,
   updateSenderPrices,
   getDebtsBySender,

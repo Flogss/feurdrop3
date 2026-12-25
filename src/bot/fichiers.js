@@ -1,19 +1,23 @@
 // Ce qu'un message apporte : son expediteur d'origine, son fichier (PDF,
 // image, photo) et le type impose par le topic ou il arrive.
 const { AUTO_GROUP_CHAT_ID, AUTO_LIT_TOPIC_IDS, AUTO_NORMAL_TOPIC_IDS, AUTO_BJ_TOPIC_IDS, AUTO_SPECIAL_TOPIC_IDS } = require("./config");
+const { estAutoriseBot } = require("./accesBot");
+const { expediteurTelegram } = require("../db");
 
 // Le topic "1" (t.me/c/.../1) correspond au topic General par defaut d'un
 // forum Telegram, qui n'a pas de vrai message_thread_id cote Bot API : il ne
 // faut pas en passer un pour y poster.
 
+const expediteurDe = (u) => expediteurTelegram(u.id, u.username ? `@${u.username}` : u.first_name);
+
 function extractSenderName(msg) {
+  // une personne ajoutee dans « Acces au bot » envoie ses propres colis, meme
+  // quand elle transfere un fichier recu d'ailleurs
+  if (estAutoriseBot(msg.from?.id)) return expediteurDe(msg.from);
+
   const origin = msg.forward_origin;
   if (origin) {
-    if (origin.type === "user" && origin.sender_user) {
-      return origin.sender_user.username
-        ? `@${origin.sender_user.username}`
-        : origin.sender_user.first_name;
-    }
+    if (origin.type === "user" && origin.sender_user) return expediteurDe(origin.sender_user);
     if (origin.type === "hidden_user" && origin.sender_user_name) {
       return origin.sender_user_name;
     }
@@ -25,18 +29,14 @@ function extractSenderName(msg) {
     }
   }
 
-  if (msg.forward_from) {
-    return msg.forward_from.username
-      ? `@${msg.forward_from.username}`
-      : msg.forward_from.first_name;
-  }
+  if (msg.forward_from) return expediteurDe(msg.forward_from);
   if (msg.forward_sender_name) return msg.forward_sender_name;
   if (msg.forward_from_chat) {
     return msg.forward_from_chat.title || msg.forward_from_chat.username || "Chat inconnu";
   }
 
-  // pas de trace de transfert : le PDF a ete poste directement, il vient donc
-  // de nous et non d'un expediteur tiers
+  // pas de trace de transfert : le PDF a ete poste directement par quelqu'un
+  // de l'equipe, il vient donc de nous et non d'un expediteur tiers
   return "Moi";
 }
 
