@@ -20,6 +20,8 @@ const {
   getBestDay,
   getDebtsBySender,
   markSenderPaid,
+  getPoidsBySender,
+  markPoidsPaid,
   getStocks,
   adjustStock,
   consumeStock,
@@ -512,6 +514,23 @@ router.post("/debts/:sender/pay", (req, res) => {
   }
   const count = markSenderPaid(req.params.sender);
   res.json({ ok: true, count });
+});
+
+// Les poids : ce qui reste a faire, et ce que chaque expediteur doit pour eux.
+router.get("/debts/poids", (req, res) => {
+  res.json(getPoidsBySender());
+});
+
+// `owed` : le montant confirme a l'ecran, comme pour une dette ci-dessus.
+router.post("/debts/:sender/pay-poids", (req, res) => {
+  const actuel = getPoidsBySender().find((e) => e.sender_name === req.params.sender)?.owed || 0;
+  if (arrondiCentimes(Number(req.body?.owed)) !== actuel) {
+    return res.status(409).json({
+      error: `Le montant a changé : ${req.params.sender} doit maintenant ${euro(actuel)} de poids. Vérifie avant de marquer payé.`,
+      owed: actuel,
+    });
+  }
+  res.json({ ok: true, count: markPoidsPaid(req.params.sender) });
 });
 
 router.get("/stats/revenue", (req, res) => {

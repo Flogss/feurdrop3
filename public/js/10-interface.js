@@ -750,29 +750,6 @@ function afficheDelta(el, texte, delai = 0) {
   }, Math.max(0, delai - 280));
 }
 
-// Chiffre qui roule : pour les petits pas (+1, -1), l'ancien sort par le
-// haut et le nouveau arrive du bas -- ou l'inverse quand ca descend.
-function roule(el, texte, sens) {
-  cancelAnimationFrame(el._raf);
-  clearTimeout(el._attente);
-  el.classList.remove("is-loading", "is-counting");
-  const ancien = el._texte ?? el.textContent;
-  el._texte = texte;
-  if (ancien === texte) return;
-  if (prefersReducedMotion) {
-    el.textContent = texte;
-    return;
-  }
-  const r = document.createElement("span");
-  r.className = `roll${sens < 0 ? " vers-bas" : ""}`;
-  r.innerHTML = `<span class="roll-out"></span><span class="roll-in"></span>`;
-  r.firstChild.textContent = ancien;
-  r.lastChild.textContent = texte;
-  el.replaceChildren(r);
-  clearTimeout(el._roule);
-  el._roule = setTimeout(() => (el.textContent = texte), 560);
-}
-
 // Compte de 0 a `target` : pour les revelations des graphiques.
 function animateNumberText(el, target, format, duration = 900, delay = 0) {
   if (!el) return;

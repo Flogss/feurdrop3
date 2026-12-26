@@ -107,7 +107,7 @@
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     grid-template-areas:
       "hero     metrics"
-      "hero     stock"
+      "hero     poids"
       "summary  summary"
       "carriers senders"
       "tools    tools";
@@ -116,7 +116,7 @@
   .dash:has(> .summary[hidden]) {
     grid-template-areas:
       "hero     metrics"
-      "hero     stock"
+      "hero     poids"
       "carriers senders"
       "tools    tools";
   }
@@ -132,7 +132,7 @@
   .summary .tour-rate { margin-top: 0; }
   .summary-day { margin-top: 0; padding: 0 0 0 20px; border-top: 0; border-left: 1px solid var(--line); }
   .metrics { grid-area: metrics; }
-  .stock-card { grid-area: stock; }
+  .poids-card { grid-area: poids; }
   .carriers-card { grid-area: carriers; }
   /* « A poster » et « Expediteurs » : meme ligne, meme hauteur. La liste des
      expediteurs defile dans sa carte (elle ne compte pas dans la hauteur de

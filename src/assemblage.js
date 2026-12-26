@@ -21,7 +21,7 @@ const PAQUETS = {
       "js/00-base.js", // outils, reseau, retours d'action, feuille de confirmation
       "js/10-interface.js", // fond vivant, barre d'onglets, navigation, chiffres vivants
       "js/20-dashboard.js", // dashboard, tournee, anneau, historique
-      "js/30-reglages.js", // reglages, espaces expediteurs, stock
+      "js/30-reglages.js", // reglages, espaces expediteurs, poids
       "js/40-graphiques.js",
       "js/50-actions.js", // rafraichissement, gestes, notifications
       "js/60-suivi.js",

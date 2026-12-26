@@ -231,51 +231,21 @@
           </button>
         </div>
 
-        <article class="card stock-card">
+        <article class="card poids-card">
           <header class="card-head">
-            <h2>Stock de pochettes</h2>
+            <h2>Poids</h2>
           </header>
-          <div class="stocks">
-            <div class="stock" id="stock-normal">
-              <div class="stock-top">
-                <span class="stock-label">Normal</span>
-                <span class="stock-flag">Bas</span>
-              </div>
-              <div class="stepper">
-                <button class="step" data-stock="normal" data-delta="-1" type="button" aria-label="Retirer une pochette">
-                  <svg class="icon"><use href="#i-minus"/></svg>
-                </button>
-                <output class="stock-value" id="stock-value">0</output>
-                <button class="step" data-stock="normal" data-delta="1" type="button" aria-label="Ajouter une pochette">
-                  <svg class="icon"><use href="#i-plus"/></svg>
-                </button>
-              </div>
-              <form class="stock-custom-form" data-stock-form="normal">
-                <input class="field field-sm" type="number" inputmode="numeric" placeholder="± qté" step="1" required aria-label="Quantité à ajouter au stock normal" />
-                <button type="submit" class="btn btn-sm btn-secondary">OK</button>
-              </form>
+          <div class="poids-totaux">
+            <div class="poids-total">
+              <span class="eyebrow">À faire</span>
+              <span class="poids-value" id="poids-a-faire" data-skeleton>0 kg</span>
             </div>
-
-            <div class="stock stock-bj" id="stock-bj">
-              <div class="stock-top">
-                <span class="stock-label">BJ</span>
-                <span class="stock-flag">Bas</span>
-              </div>
-              <div class="stepper">
-                <button class="step" data-stock="bj" data-delta="-1" type="button" aria-label="Retirer une pochette BJ">
-                  <svg class="icon"><use href="#i-minus"/></svg>
-                </button>
-                <output class="stock-value" id="stock-bj-value">0</output>
-                <button class="step" data-stock="bj" data-delta="1" type="button" aria-label="Ajouter une pochette BJ">
-                  <svg class="icon"><use href="#i-plus"/></svg>
-                </button>
-              </div>
-              <form class="stock-custom-form" data-stock-form="bj">
-                <input class="field field-sm" type="number" inputmode="numeric" placeholder="± qté" step="1" required aria-label="Quantité à ajouter au stock BJ" />
-                <button type="submit" class="btn btn-sm btn-secondary">OK</button>
-              </form>
+            <div class="poids-total">
+              <span class="eyebrow">À recevoir</span>
+              <span class="poids-value" id="poids-a-recevoir" data-skeleton>0,00 €</span>
             </div>
           </div>
+          <div id="poids-rows" class="list poids-rows"></div>
         </article>
 
         <article class="card carriers-card">

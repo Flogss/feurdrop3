@@ -561,7 +561,7 @@ input[type="number"].field::-webkit-outer-spin-button { -webkit-appearance: none
 
 /* pendant qu'un nombre compte, il s'allume */
 .is-counting { filter: drop-shadow(0 0 14px rgb(var(--accent-rgb) / 0.75)); }
-.hero-value, .metric-value, .stock-value, .tour-rate-hour, .donut-total-value {
+.hero-value, .metric-value, .poids-value, .tour-rate-hour, .donut-total-value {
   transition: filter var(--t-5) var(--ease-out);
 }
 
@@ -610,18 +610,6 @@ input[type="number"].field::-webkit-outer-spin-button { -webkit-appearance: none
   animation: onde-chiffre 900ms var(--ease-out) forwards;
 }
 @keyframes onde-chiffre { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(1.6); opacity: 0; } }
-
-/* Chiffre qui roule : l'ancien part, le nouveau arrive du cote oppose. */
-.roll { position: relative; display: inline-block; overflow: hidden; vertical-align: top; }
-.roll > span { display: block; }
-.roll > .roll-out { position: absolute; inset: 0; animation: roule-sort-haut 380ms var(--ease-in) forwards; }
-.roll > .roll-in { animation: roule-entre-bas 520ms var(--ease-spring) both; }
-.roll.vers-bas > .roll-out { animation-name: roule-sort-bas; }
-.roll.vers-bas > .roll-in { animation-name: roule-entre-haut; }
-@keyframes roule-sort-haut { to { transform: translateY(-80%); opacity: 0; filter: blur(3px); } }
-@keyframes roule-sort-bas { to { transform: translateY(80%); opacity: 0; filter: blur(3px); } }
-@keyframes roule-entre-bas { from { transform: translateY(80%); opacity: 0; filter: blur(3px); } }
-@keyframes roule-entre-haut { from { transform: translateY(-80%); opacity: 0; filter: blur(3px); } }
 
 /* Eclats de succes : de petites etincelles violettes qui partent du bouton. */
 .eclats { position: fixed; inset: 0; z-index: 500; pointer-events: none; overflow: hidden; }

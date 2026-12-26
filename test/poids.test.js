@@ -91,3 +91,74 @@ test("B08 : un special en attente suit le tarif normal de son expediteur quand i
   db.updateSenderPrices(eve.id, { price: 6 });
   assert.equal(db.getColisById(sp.id).price, 7, "6 € + 1 kg");
 });
+
+const poidsDe = async (nom) => (await app.appel("/api/debts/poids")).json.find((e) => e.sender_name === nom);
+const detteDe = (nom) => db.getDebtsBySender().find((d) => d.sender_name === nom)?.owed || 0;
+const paie = (nom, owed) => app.appel(`/api/debts/${encodeURIComponent(nom)}/pay-poids`, { methode: "POST", corps: { owed } });
+
+test("les poids a faire et leur total, par expediteur", async () => {
+  db.addColis("Alice", { fileId: "a", fileKind: "pdf", carrier: "DPD", poidsG: 3400 });
+  db.addColis("Alice", { fileId: "b", fileKind: "pdf", carrier: "MR" }); // sans poids : pas dans la liste
+  const drope = db.addColis("Alice", { carrier: "MR", poidsG: 2000 });
+  db.dropColis(drope.id);
+  const fixe = db.addColis("Bob", { fileId: "c", fileKind: "pdf", type: "bj", poidsG: 1000 });
+  db.setColisPrice(fixe.id, 6); // prix fixe : le poids n'ajoute rien
+
+  assert.deepEqual(await poidsDe("Alice"), {
+    sender_name: "Alice",
+    owed: 5.4,
+    poids_g: 5400,
+    a_faire: [{ poids_g: 3400, carrier: "DPD", owed: 3.4, paye: false }],
+    dropes: { count: 1, poids_g: 2000, owed: 2 },
+  });
+  const bob = await poidsDe("Bob");
+  assert.equal(bob.owed, 0);
+  assert.deepEqual(bob.a_faire, [{ poids_g: 1000, carrier: "BJ", owed: 0, paye: false }]);
+});
+
+test("poids payes : ils sortent de la dette, le prix des colis reste du", async () => {
+  const attente = db.addColis("Alice", { carrier: "DPD", poidsG: 3000 });
+  const drope = db.addColis("Alice", { carrier: "MR", poidsG: 2000 });
+  db.dropColis(drope.id);
+  const deBob = db.addColis("Bob", { carrier: "MR", poidsG: 1000 });
+  db.dropColis(deBob.id);
+  assert.equal(detteDe("Alice"), 6, "4 € + 2 kg");
+
+  // le montant a change depuis l'ecran (ou n'est pas dit) : refuse, rien ne bouge
+  assert.equal((await paie("Alice", 2)).status, 409);
+  assert.equal((await paie("Alice")).status, 409);
+  assert.equal(detteDe("Alice"), 6);
+
+  assert.equal((await paie("Alice", 5)).json.count, 2);
+  assert.equal(detteDe("Alice"), 4, "il reste le colis");
+  assert.equal(detteDe("Bob"), 5, "les autres ne bougent pas");
+  const reste = await poidsDe("Alice");
+  assert.equal(reste.owed, 0);
+  assert.deepEqual(reste.a_faire, [{ poids_g: 3000, carrier: "DPD", owed: 0, paye: true }], "toujours a faire, mais paye");
+  assert.equal((await paie("Alice", 5)).status, 409, "un second appui ne paie rien deux fois");
+
+  // paye d'avance : une fois drope, seul le colis est du -- meme si le prix du kilo a change
+  const alice = db.db.prepare("SELECT * FROM senders WHERE name = 'Alice'").get();
+  db.updateSenderPrices(alice.id, { kgPrice: 2 });
+  db.dropColis(attente.id);
+  assert.equal(detteDe("Alice"), 8, "deux colis a 4 €");
+  assert.equal(await poidsDe("Alice"), undefined);
+
+  // le chiffre d'affaires compte toujours les poids ; tout payer solde le reste
+  const { ca } = db.db.prepare("SELECT ROUND(SUM(price), 2) AS ca FROM colis WHERE status = 'dropped'").get();
+  assert.equal(ca, 18, "7 + 6 + 5");
+  db.markSenderPaid("Alice");
+  assert.equal(detteDe("Alice"), 0);
+  const paiements = db.db.prepare("SELECT texte, valeur FROM journal WHERE kind = 'paiement' ORDER BY id").all().map((l) => ({ ...l }));
+  assert.deepEqual(paiements, [
+    { texte: "Poids payés", valeur: 5 },
+    { texte: "Paiement enregistré", valeur: 8 },
+  ]);
+});
+
+test("une dette payee en entier emporte aussi ses poids", async () => {
+  const c = db.addColis("Alice", { carrier: "MR", poidsG: 2000 });
+  db.dropColis(c.id);
+  db.markSenderPaid("Alice");
+  assert.equal(await poidsDe("Alice"), undefined);
+});

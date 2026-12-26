@@ -211,7 +211,7 @@ function lisDonnees(bdx) {
     etiquettesAImprimer: un("SELECT COUNT(*) AS nombre FROM colis WHERE status = 'pending' AND file_id IS NOT NULL AND printed_at IS NULL").nombre,
     dettes: db
       .prepare(
-        `SELECT sender_name AS expediteur, ROUND(SUM(price), 2) AS du, COUNT(*) AS colis
+        `SELECT sender_name AS expediteur, ROUND(SUM(price - COALESCE(poids_paye, 0)), 2) AS du, COUNT(*) AS colis
          FROM colis WHERE status = 'dropped' AND paid = 0 GROUP BY sender_name HAVING du > 0 ORDER BY du DESC`
       )
       .all()

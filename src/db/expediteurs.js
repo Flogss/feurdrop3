@@ -1,7 +1,8 @@
 // Expediteurs : creation, tarifs, dettes, fusions.
 const { db, transaction } = require("./connexion");
 const { journalise, euroTexte, plurielJournal } = require("./journal");
-const { arrondiCentimes, priceForType, DEFAULT_PRICE, DEFAULT_LIT_PRICE, DEFAULT_BJ_PRICE } = require("./montants");
+const { arrondiCentimes, priceForType, DEFAULT_PRICE, DEFAULT_LIT_PRICE, DEFAULT_BJ_PRICE, DEFAULT_KG_PRICE } = require("./montants");
+const { CARRIER_GROUP_SQL } = require("./sql");
 
 const nomPropre = (name) => (name || "Inconnu").trim().slice(0, 120) || "Inconnu";
 
@@ -34,9 +35,10 @@ function getOrCreateSender(name) {
 // le sien, plus son poids au prix du kilo ; les prix fixes manuellement via
 // /prix ne sont pas ecrases. Un special suit le tarif normal (montants.js) ;
 // ses codes-barres (images gratuites) ne sont pas « pending » et restent a 0.
+// Un poids deja paye garde le montant regle.
 function appliqueTarifs(sender) {
   const applyTo = db.prepare(
-    `UPDATE colis SET price = round(? + COALESCE(poids_g, 0) / 1000.0 * ?, 2)
+    `UPDATE colis SET price = round(? + COALESCE(poids_paye, poids_g / 1000.0 * ?, 0), 2)
      WHERE status = 'pending' AND price_locked = 0 AND type = ? AND sender_name = ?`
   );
   for (const type of ["normal", "special", "lit", "bj"]) {
@@ -75,10 +77,13 @@ function updateSenderPrices(id, { price, litPrice, bjPrice, kgPrice }) {
   return db.prepare("SELECT * FROM senders WHERE id = ?").get(id);
 }
 
+// Ce qu'un colis doit encore : son prix, moins le poids deja paye a part.
+const RESTE_DU_SQL = "price - COALESCE(poids_paye, 0)";
+
 function getDebtsBySender() {
   return db
     .prepare(
-      `SELECT sender_name, ROUND(SUM(price), 2) AS owed, COUNT(*) AS count
+      `SELECT sender_name, ROUND(SUM(${RESTE_DU_SQL}), 2) AS owed, COUNT(*) AS count
        FROM colis WHERE status = 'dropped' AND paid = 0
        GROUP BY sender_name HAVING owed > 0 ORDER BY owed DESC`
     )
@@ -87,13 +92,70 @@ function getDebtsBySender() {
 
 function markSenderPaid(senderName) {
   const du = db
-    .prepare("SELECT COUNT(*) AS c, ROUND(COALESCE(SUM(price), 0), 2) AS v FROM colis WHERE sender_name = ? AND status = 'dropped' AND paid = 0")
+    .prepare(`SELECT COUNT(*) AS c, ROUND(COALESCE(SUM(${RESTE_DU_SQL}), 0), 2) AS v FROM colis WHERE sender_name = ? AND status = 'dropped' AND paid = 0`)
     .get(senderName);
   if (du.c) journalise("paiement", "Paiement enregistré", { detail: `${senderName} · ${plurielJournal(du.c, "colis", "colis")}`, valeur: du.v, nombre: du.c });
   const info = db
     .prepare("UPDATE colis SET paid = 1, paid_at = datetime('now') WHERE sender_name = ? AND status = 'dropped' AND paid = 0")
     .run(senderName);
   return info.changes;
+}
+
+// Les colis avec un poids, pas encore payes en entier. `du` : ce que le poids
+// ajoute au prix et qui reste a regler -- rien pour un prix fixe a la main
+// (/prix), qui ne compte pas le poids.
+// shortcut: calcule au prix du kilo actuel ; si ce prix change apres un drop, la part du poids affichee bouge (jamais le total du). Garder le supplement en base si ca gene.
+function colisPeses() {
+  return db
+    .prepare(
+      `SELECT c.id, c.sender_name, c.status, c.poids_g, c.poids_paye, ${CARRIER_GROUP_SQL} AS carrier,
+              CASE WHEN c.price_locked = 1 OR c.poids_paye IS NOT NULL THEN 0
+                   ELSE MIN(c.price, ROUND(c.poids_g / 1000.0 * COALESCE(s.kg_price, ?), 2)) END AS du
+       FROM colis c LEFT JOIN senders s ON s.name = c.sender_name
+       WHERE c.poids_g > 0 AND c.paid = 0 AND c.status IN ('pending', 'dropped') ORDER BY c.id`
+    )
+    .all(DEFAULT_KG_PRICE);
+}
+
+// Par expediteur : les poids a faire (colis en attente), ceux deja dropes mais
+// pas payes, et le total a lui demander.
+function getPoidsBySender() {
+  const parNom = new Map();
+  for (const c of colisPeses()) {
+    const enAttente = c.status === "pending";
+    if (!enAttente && !c.du) continue; // drope et regle : plus rien a montrer
+    let e = parNom.get(c.sender_name);
+    if (!e) parNom.set(c.sender_name, (e = { sender_name: c.sender_name, owed: 0, poids_g: 0, a_faire: [], dropes: { count: 0, poids_g: 0, owed: 0 } }));
+    if (c.du) {
+      e.owed = arrondiCentimes(e.owed + c.du);
+      e.poids_g += c.poids_g;
+    }
+    if (enAttente) {
+      e.a_faire.push({ poids_g: c.poids_g, carrier: c.carrier, owed: c.du, paye: c.poids_paye !== null });
+    } else {
+      e.dropes.count += 1;
+      e.dropes.poids_g += c.poids_g;
+      e.dropes.owed = arrondiCentimes(e.dropes.owed + c.du);
+    }
+  }
+  return [...parNom.values()].sort((a, b) => b.owed - a.owed);
+}
+
+// L'expediteur a paye ses poids (a faire et deja dropes) : le montant est garde
+// sur chaque colis et sort de sa dette ; le reste du prix reste du.
+function markPoidsPaid(senderName) {
+  const dus = colisPeses().filter((c) => c.sender_name === senderName && c.du > 0);
+  if (!dus.length) return 0;
+  return transaction(() => {
+    const paye = db.prepare("UPDATE colis SET poids_paye = ? WHERE id = ?");
+    for (const c of dus) paye.run(c.du, c.id);
+    journalise("paiement", "Poids payés", {
+      detail: `${senderName} · ${plurielJournal(dus.length, "colis", "colis")}`,
+      valeur: arrondiCentimes(dus.reduce((s, c) => s + c.du, 0)),
+      nombre: dus.length,
+    });
+    return dus.length;
+  });
 }
 
 const MERGE_SAFETY_THRESHOLD = 0.25; // un expediteur au-dessus de 25% du CA ne peut pas etre fusionne
@@ -205,6 +267,8 @@ module.exports = {
   updateSenderPrices,
   getDebtsBySender,
   markSenderPaid,
+  getPoidsBySender,
+  markPoidsPaid,
   MERGE_SAFETY_THRESHOLD,
   getTotalRevenue,
   getMergeCandidates,

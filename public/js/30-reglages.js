@@ -308,138 +308,99 @@ function updateMergeButtonState() {
       : "Fusionner la sélection en « Autre »";
 }
 
-// --- Stock ------------------------------------------------------------------------
+// --- Poids ------------------------------------------------------------------------
+// Les colis payes au kilo : ce qu'il reste a faire, ce que ca rapporte, et le
+// total a demander a chaque expediteur.
 
-const LOW_STOCK_THRESHOLD = 5;
-const STOCKS = {
-  normal: { valeur: "stock-value", boite: "stock-normal", nom: "normal" },
-  bj: { valeur: "stock-bj-value", boite: "stock-bj", nom: "BJ" },
-};
-// Le stock, appui par appui. L'affichage suit le doigt tout de suite ; le
-// serveur recoit les appuis UN envoi a la fois par stock -- ceux faits pendant
-// un envoi sont cumules et partent juste apres. Avant, chaque appui partait de
-// son cote : les reponses revenaient parfois dans le desordre (la plus
-// ancienne ecrasait alors la plus recente) et un echec remettait la valeur
-// d'avant le clic, effacant au passage les autres appuis en route.
-// Affiche = derniere valeur du serveur + ce qui est en cours d'envoi + ce qui
-// attend : il converge toujours vers le serveur.
-const stockEtat = {
-  normal: { confirme: null, envoi: 0, attente: 0, boucle: null },
-  bj: { confirme: null, envoi: 0, attente: 0, boucle: null },
-};
-let stockCharge = false;
+const nfKilos = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const kilos = (g) => `${nfKilos.format((Number(g) || 0) / 1000)} kg`;
+const transporteurPoids = (code) => (code === "BJ" ? "BJ" : CARRIER_LABELS[code] || code);
+let poidsParExpediteur = [];
 
-async function loadStock() {
+async function loadPoids() {
   const instant = instantLecture();
-  const stocks = await fetchJSON("/api/stock");
+  const lignes = await fetchJSON("/api/debts/poids");
   // partie avant une ecriture : peut-etre l'etat d'avant (B03)
-  if (!lectureFraiche(instant)) return;
-  rendStock(stocks);
+  if (!lectureFraiche(instant) || !hasChanged("poids", lignes)) return;
+  poidsParExpediteur = lignes;
+
+  const aFaire = lignes.flatMap((e) => e.a_faire).reduce((s, c) => s + c.poids_g, 0);
+  compte($("poids-a-faire"), aFaire, { format: kilos });
+  compte($("poids-a-recevoir"), lignes.reduce((s, e) => s + e.owed, 0), { format: euro });
+
+  rendListe($("poids-rows"), lignes, {
+    cle: (e) => e.sender_name,
+    videHtml: vide("check", "Aucun poids à faire", "Écris « 5 kg » dans la légende du fichier, ou réponds-lui /poids 5."),
+    html: (e) => {
+      const nom = escapeAttr(e.sender_name);
+      return `
+      <div class="lrow poids" data-key="${nom}">
+        ${avatar(e.sender_name)}
+        <div class="lrow-main">
+          <div class="lrow-title" title="${nom}">${escapeHtml(e.sender_name)}</div>
+          <div class="lrow-sub">${e.owed ? `<span class="debt">${euro(e.owed)}</span> · ${kilos(e.poids_g)}` : "Rien à payer"}</div>
+        </div>
+        ${
+          e.owed
+            ? `<button class="btn btn-icon btn-sm btn-ghost" data-poids-copie="${nom}" type="button" aria-label="Copier le total des poids de ${nom}" title="Copier le total à lui envoyer">${ico("copy")}</button>
+               <button class="btn btn-sm btn-tinted" data-poids-paye="${nom}" type="button">Payé</button>`
+            : ""
+        }
+        <ul class="poids-colis">
+          ${e.a_faire
+            .map(
+              (c) => `<li class="carrier" data-carrier="${escapeAttr(c.carrier)}"><span class="carrier-dot"></span><b>${kilos(c.poids_g)}</b><span>${escapeHtml(transporteurPoids(c.carrier))}</span><span class="poids-prix">${c.paye ? "payé" : euro(c.owed)}</span></li>`
+            )
+            .join("")}
+          ${e.dropes.count ? `<li class="is-drope"><b>${kilos(e.dropes.poids_g)}</b><span>${pluriel(e.dropes.count, "déjà dropé", "déjà dropés")}</span><span class="poids-prix">${euro(e.dropes.owed)}</span></li>` : ""}
+        </ul>
+      </div>`;
+    },
+  });
 }
 
-function afficheStock(kind, { premier = false } = {}) {
-  const s = STOCKS[kind];
-  const f = stockEtat[kind];
-  const el = $(s.valeur);
-  const value = (f.confirme ?? 0) + f.envoi + f.attente;
-  const avant = el._valeur;
-  if (value === avant) {
-    // deja affiche : on ne touche a rien
-  } else if (typeof avant === "number" && Math.abs(value - avant) <= 2) {
-    el._valeur = value;
-    roule(el, entier(value), value - avant);
-  } else {
-    el._texte = entier(value);
-    compte(el, value, { depuis: premier && nouvelleSession ? 0 : undefined, delai: premier ? delaiApresOnde(el, 380) : 0 });
-  }
-  $(s.boite).classList.toggle("is-low", value <= LOW_STOCK_THRESHOLD);
+// Le message a envoyer a l'expediteur : chaque poids, puis le total.
+function textePoids(e) {
+  const lignes = e.a_faire.filter((c) => c.owed).map((c) => `• ${kilos(c.poids_g)} ${transporteurPoids(c.carrier)} : ${euro(c.owed)}`);
+  if (e.dropes.count) lignes.push(`• ${pluriel(e.dropes.count, "colis déjà dropé", "colis déjà dropés")}, ${kilos(e.dropes.poids_g)} : ${euro(e.dropes.owed)}`);
+  return [...lignes, `Total des poids : ${kilos(e.poids_g)} = ${euro(e.owed)}`].join("\n");
 }
 
-// Une valeur du serveur (rafraichissement, ou reponse d'un envoi) : elle fait
-// foi pour un stock qui n'a rien en route.
-function rendStock(stocks) {
-  const premier = !stockCharge;
-  stockCharge = true;
-  for (const kind of Object.keys(STOCKS)) {
-    const f = stockEtat[kind];
-    if (f.envoi || f.attente) continue;
-    f.confirme = stocks[kind] || 0;
-    afficheStock(kind, { premier });
-  }
-}
+$("poids-rows").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-poids-copie], [data-poids-paye]");
+  const e = b && poidsParExpediteur.find((x) => x.sender_name === (b.dataset.poidsCopie ?? b.dataset.poidsPaye));
+  if (!e) return;
 
-// Ajoute `delta` au stock : affiche tout de suite, envoie quand c'est son tour.
-// Renvoie vrai si TOUS les envois de cette serie ont abouti.
-function adjustStock(delta, kind = "normal") {
-  const f = stockEtat[kind];
-  f.attente += delta;
-  afficheStock(kind);
-  if (!f.boucle) f.boucle = videStock(kind);
-  return f.boucle;
-}
-
-async function videStock(kind) {
-  const f = stockEtat[kind];
-  let ok = true;
-  while (f.attente !== 0) {
-    f.envoi = f.attente;
-    f.attente = 0;
-    try {
-      const stocks = await postOperation("/api/stock/adjust", { delta: f.envoi, kind });
-      f.confirme = stocks[kind];
-      f.envoi = 0;
-      // l'autre stock, s'il n'a rien en route, prend la valeur du serveur
-      const autre = kind === "bj" ? "normal" : "bj";
-      const g = stockEtat[autre];
-      if (!g.envoi && !g.attente && typeof stocks[autre] === "number") {
-        g.confirme = stocks[autre];
-        afficheStock(autre);
-      }
-    } catch (err) {
-      // seul CET envoi est mis de cote : les appuis faits depuis restent
-      f.envoi = 0;
-      ok = false;
-      secoue($(STOCKS[kind].boite));
-      // une coupure ne dit pas si le serveur l'a applique : on revérifie
-      toast(err instanceof ErreurReseau ? "Connexion instable : stock revérifié" : `Stock non enregistré : ${err.message}`, "error");
-    }
-    afficheStock(kind);
-  }
-  f.boucle = null;
-  // apres un echec, la valeur du serveur fait foi tout de suite (sans
-  // attendre le prochain rafraichissement)
-  if (!ok) await loadStock().catch(() => {});
-  return ok;
-}
-
-document.querySelectorAll("[data-stock]").forEach((btn) => {
-  btn.addEventListener("click", () => {
+  if (b.dataset.poidsCopie !== undefined) {
     haptique();
-    adjustStock(Number(btn.dataset.delta), btn.dataset.stock);
-  });
-});
-
-document.querySelectorAll("[data-stock-form]").forEach((form) => {
-  const input = form.querySelector("input");
-  input.addEventListener("input", () => input.classList.remove("invalid"));
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const n = Number(input.value);
-    // un nombre entier de pochettes
-    if (!n || !Number.isInteger(n)) {
-      rejoue(input, "invalid", 1400);
-      return;
+    if (await copieTexte(textePoids(e))) {
+      fait(b);
+      toast(`Total de ${e.sender_name} copié`);
+    } else {
+      toast("Copie impossible sur cet appareil", "error");
     }
-    const kind = form.dataset.stockForm;
-    input.value = "";
-    input.blur();
-    if (await adjustStock(n, kind)) {
-      if (n > 0) eclat($(STOCKS[kind].valeur), { nombre: 10, force: 0.8 });
-      toast(`${n > 0 ? "+" : "−"}${entier(Math.abs(n))} au stock ${STOCKS[kind].nom}`);
-    }
-  });
-});
+    return;
+  }
 
+  const ok = await confirmer({
+    titre: `${e.sender_name} a payé ses poids ?`,
+    message: `${euro(e.owed)} pour ${kilos(e.poids_g)}. Ce montant sera retiré de ce qu'il reste à payer ; le prix des colis eux-mêmes reste dû.`,
+    action: "Marquer payé",
+  });
+  if (!ok) return;
+  agir(
+    b,
+    async () => {
+      // le montant confirme part avec : s'il a change, le serveur refuse
+      try {
+        await postJSON(`/api/debts/${encodeURIComponent(e.sender_name)}/pay-poids`, { owed: e.owed });
+      } finally {
+        await refreshAll().catch(() => {});
+      }
+    },
+    { succes: `Poids de ${e.sender_name} payés`, eclats: true }
+  );
+});
 
 // --- Acces au bot -------------------------------------------------------------
 // Qui peut envoyer ses PDF au bot sans etre dans le groupe : ceux qui lui ont

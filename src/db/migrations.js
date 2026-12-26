@@ -572,6 +572,16 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 16,
+    nom: "poids payes a part",
+    applique(db) {
+      // ce qui a deja ete regle pour le poids d'un colis, en euros (vide : rien).
+      // Une colonne ajoutee, rien ne change.
+      const colonnes = db.prepare("PRAGMA table_info(colis)").all().map((c) => c.name);
+      if (!colonnes.includes("poids_paye")) db.exec("ALTER TABLE colis ADD COLUMN poids_paye REAL");
+    },
+  },
 ];
 
 const VERSION_SCHEMA = MIGRATIONS[MIGRATIONS.length - 1].version;

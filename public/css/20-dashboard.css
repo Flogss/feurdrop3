@@ -230,38 +230,42 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
   -webkit-text-fill-color: transparent;
 }
 
-/* --- Stock ------------------------------------------------------------------- */
+/* --- Poids ------------------------------------------------------------------- */
 
-.stocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.stock {
+.poids-totaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.poids-total {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   padding: 12px;
   border-radius: var(--r-lg);
   background: rgb(255 255 255 / 0.025);
   border: 1px solid var(--line);
-  transition: border-color var(--t-4) var(--ease-out), background-color var(--t-4), box-shadow var(--t-4);
 }
-.stock-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 20px; }
-.stock-label { font: 600 11px/1 var(--font-mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-3); }
-.stock-flag {
-  display: none;
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: var(--r-pill);
-  background: rgb(var(--danger-rgb) / 0.15);
-  color: var(--danger);
-  font-size: 11.5px;
-  font-weight: 650;
+.poids-value {
+  font: 720 24px/30px var(--font-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.stock-flag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: clignote-doux 1.6s ease-in-out infinite; }
-@keyframes clignote-doux { 50% { opacity: 0.35; } }
-.stock.is-low { border-color: rgb(var(--danger-rgb) / 0.35); background: rgb(var(--danger-rgb) / 0.06); box-shadow: 0 0 30px -16px rgb(var(--danger-rgb) / 0.8); }
-.stock.is-low .stock-flag { display: inline-flex; animation: pop var(--t-4) var(--ease-bounce); }
-.stock.is-low .stock-value { color: var(--danger); }
+/* beaucoup d'expediteurs : la liste defile dans la carte */
+.poids-rows {
+  max-height: 380px;
+  /* les lignes debordent de 10 px de chaque cote (.lrow) : la place est ici */
+  margin: 8px -12px -8px;
+  padding: 0 12px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+}
+.lrow.poids { flex: none; flex-wrap: wrap; }
+.poids-colis { flex: 1 0 100%; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--text-2); }
+.poids-colis li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.poids-colis b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.poids-colis .carrier-dot { width: 8px; height: 8px; margin: 0 4px; }
+.poids-colis .is-drope { padding-left: 24px; color: var(--text-3); }
+.poids-colis .is-drope b { color: inherit; }
+.poids-prix { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .stepper {
   display: flex;
@@ -290,19 +294,6 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
 .step .icon { position: relative; z-index: 1; width: 18px; height: 18px; stroke-width: 2; }
 .step:active { transform: scale(0.84); background: rgb(var(--accent-rgb) / 0.2); color: #fff; transition-duration: 60ms; }
 @media (hover: hover) { .step:hover { background: rgb(255 255 255 / 0.07); color: var(--text); } }
-.stock-value {
-  position: relative;
-  flex: 1;
-  height: 32px;
-  text-align: center;
-  font: 720 28px/32px var(--font-display);
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  transition: color var(--t-4);
-}
-.stock-value .roll { width: 100%; height: 32px; }
-.stock-custom-form { display: flex; gap: 6px; }
-.stock-custom-form .field { flex: 1; min-width: 0; }
 
 /* --- Transporteurs ----------------------------------------------------------- */
 

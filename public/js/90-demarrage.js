@@ -3,7 +3,8 @@
 // que les premiers chiffres sont la -- ou au plus tard apres un court instant
 // -- le contenu entre en cascade et les compteurs se mettent a monter.
 
-document.querySelectorAll("[data-skeleton], .stock-value").forEach((el) => el.classList.add("is-loading"));
+document.querySelectorAll("[data-skeleton]").forEach((el) => el.classList.add("is-loading"));
+$("poids-rows").innerHTML = squelettes(2);
 $("carrier-rows").innerHTML = squelettes(3);
 $("sender-rows").innerHTML = squelettes(3);
 
