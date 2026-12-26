@@ -35,11 +35,18 @@ const PRINT_ORDER_SQL = "ORDER BY note IS NULL, id";
 // Telegram des qu'un fichier n'est pas reconnu, pour affiner les regles.
 const CARRIER_GROUP_SQL = "CASE WHEN type = 'bj' THEN 'BJ' ELSE COALESCE(carrier, 'Inconnu') END";
 
-// La file d'impression range en plus les speciaux a part, comme les LIT : on
-// veut pouvoir les sortir seuls. Seulement ici -- sur le dashboard, un special
-// reste range sous son transporteur, puisque c'est la qu'on le poste.
-const PRINT_GROUP_SQL = `CASE WHEN type = 'special' THEN 'SPECIAL' ELSE ${CARRIER_GROUP_SQL} END`;
-// le transporteur d'un colis tel que la tournee le range
+// Un colis pese (« 3,4kg ») a sa propre categorie, comme un special. Un LIT
+// (rouleau), une BJ ou un special pese reste dans la sienne.
+const POIDS_SQL = "(type = 'normal' AND poids_g > 0)";
+
+// La file d'impression et « À poster » rangent les speciaux et les poids a
+// part : imprimer ou dropper La Poste ne prend que ses etiquettes classiques.
+// Chaque colis n'est que dans un groupe : il ne sort et ne part qu'une fois.
+const PRINT_GROUP_SQL = `CASE WHEN type = 'special' THEN 'SPECIAL' WHEN ${POIDS_SQL} THEN 'POIDS' ELSE ${CARRIER_GROUP_SQL} END`;
+// ceux qui melangent les transporteurs : on y choisit lesquels imprimer ou dropper
+const GROUPES_A_PART = ["SPECIAL", "POIDS"];
+// le type et le transporteur d'un colis tels que la tournee les range
+const TYPE_TOURNEE_SQL = `CASE WHEN ${POIDS_SQL} THEN 'poids' ELSE type END`;
 const CODE_TOURNEE_SQL = "CASE WHEN type = 'bj' THEN 'BJ' ELSE COALESCE(carrier, 'Inconnu') END";
 
 // Un drop groupe (tout, tout sauf les LIT, un transporteur, un expediteur, la
@@ -75,6 +82,8 @@ module.exports = {
   PRINT_ORDER_SQL,
   CARRIER_GROUP_SQL,
   PRINT_GROUP_SQL,
+  GROUPES_A_PART,
+  TYPE_TOURNEE_SQL,
   CODE_TOURNEE_SQL,
   PRET_SQL,
   VIVANT_SQL,

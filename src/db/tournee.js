@@ -3,7 +3,7 @@
 const { db } = require("./connexion");
 const { getSetting, setSetting } = require("./reglages");
 const { journalise } = require("./journal");
-const { CODE_TOURNEE_SQL, PRET_SQL } = require("./sql");
+const { TYPE_TOURNEE_SQL, CODE_TOURNEE_SQL, PRET_SQL } = require("./sql");
 const { carrierLabel } = require("../carrier");
 
 // --- Tournee ----------------------------------------------------------------
@@ -16,11 +16,12 @@ function getTourStart() {
 }
 
 // On ne part pas forcement avec tout : au depart, on choisit les
-// transporteurs qu'on va poster (et, a part, ceux des speciaux et des LIT).
-// La selection est une liste de cles "type:transporteur" -- "normal:MR",
-// "lit:DHL", "special:LP", "bj:BJ". Sans selection, la tournee prend tout.
-const TYPES_TOURNEE = new Set(["normal", "lit", "special", "bj"]);
-const CLE_TOURNEE = /^(normal|lit|special|bj):[A-Za-z]{1,20}$/;
+// transporteurs qu'on va poster (et, a part, ceux des speciaux, des poids et
+// des LIT). La selection est une liste de cles "type:transporteur" --
+// "normal:MR", "lit:DHL", "special:LP", "poids:DPD", "bj:BJ". Sans selection,
+// la tournee prend tout.
+const TYPES_TOURNEE = new Set(["normal", "lit", "special", "poids", "bj"]);
+const CLE_TOURNEE = /^(normal|lit|special|poids|bj):[A-Za-z]{1,20}$/;
 
 function getTourSelection() {
   const brut = getSetting("tour_selection", null);
@@ -40,7 +41,7 @@ function selectionSql(selection) {
   for (const cle of selection) {
     const [type, code] = cle.split(":");
     if (!TYPES_TOURNEE.has(type)) continue;
-    morceaux.push(`(type = ? AND ${CODE_TOURNEE_SQL} = ?)`);
+    morceaux.push(`(${TYPE_TOURNEE_SQL} = ? AND ${CODE_TOURNEE_SQL} = ?)`);
     params.push(type, code);
   }
   return morceaux.length ? { clause: ` AND (${morceaux.join(" OR ")})`, params } : { clause: " AND 0", params: [] };
@@ -60,29 +61,30 @@ function endTour() {
 }
 
 // Ce qu'on peut emporter : les colis en attente, ranges comme au depart en
-// tournee -- les transporteurs (boite jaune comprise), puis les speciaux et
-// les LIT a part, chacun par transporteur. `prets` : deja imprimes (ou sans
-// etiquette), les seuls qu'un retour de tournee peut dropper.
+// tournee -- les transporteurs (boite jaune comprise), puis les speciaux, les
+// poids et les LIT a part, chacun par transporteur. `prets` : deja imprimes
+// (ou sans etiquette), les seuls qu'un retour de tournee peut dropper.
 function getTourChoix() {
   const lignes = db
     .prepare(
-      `SELECT type, ${CODE_TOURNEE_SQL} AS code, COUNT(*) AS count,
+      `SELECT ${TYPE_TOURNEE_SQL} AS categorie, ${CODE_TOURNEE_SQL} AS code, COUNT(*) AS count,
               SUM(CASE WHEN ${PRET_SQL} THEN 1 ELSE 0 END) AS prets,
               ROUND(COALESCE(SUM(price), 0), 2) AS value
        FROM colis WHERE status = 'pending'
-       GROUP BY type, code ORDER BY count DESC`
+       GROUP BY categorie, code ORDER BY count DESC`
     )
     .all();
   const groupes = [
     { id: "normal", nom: "Transporteurs", transporteurs: [] },
     { id: "special", nom: "Spécial", transporteurs: [] },
+    { id: "poids", nom: "Poids", transporteurs: [] },
     { id: "lit", nom: "LIT", transporteurs: [] },
   ];
   for (const l of lignes) {
-    const groupe = groupes.find((g) => g.id === (l.type === "bj" ? "normal" : l.type));
+    const groupe = groupes.find((g) => g.id === (l.categorie === "bj" ? "normal" : l.categorie));
     if (!groupe) continue;
     groupe.transporteurs.push({
-      cle: `${l.type}:${l.code}`,
+      cle: `${l.categorie}:${l.code}`,
       code: l.code,
       nom: l.code === "BJ" ? "Boîte jaune" : l.code === "Inconnu" ? "Non reconnu" : carrierLabel(l.code),
       count: l.count,
@@ -95,13 +97,14 @@ function getTourChoix() {
 
 // Les noms de la selection en cours ("Mondial Relay, UPS, LIT DHL"), ou null
 // si la tournee prend tout.
+const PREFIXES_TOURNEE = { lit: "LIT ", special: "Spécial ", poids: "Poids " };
 function getTourSelectionNoms() {
   const selection = getTourSelection();
   if (!selection) return null;
   return selection.map((cle) => {
     const [type, code] = cle.split(":");
     const nom = code === "BJ" ? "Boîte jaune" : code === "Inconnu" ? "Non reconnu" : carrierLabel(code);
-    return type === "lit" ? `LIT ${nom}` : type === "special" ? `Spécial ${nom}` : nom;
+    return `${PREFIXES_TOURNEE[type] || ""}${nom}`;
   });
 }
 

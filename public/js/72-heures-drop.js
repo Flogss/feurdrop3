@@ -23,7 +23,11 @@ const transporteursTexte = (h) => h.transporteurs.map((t) => t.label).join(", ")
 function rendHeuresDrop(donnees, parTransporteur) {
   hd.heures = donnees?.heures || [];
   hd.transporteurs = donnees?.transporteurs || [];
-  if (parTransporteur) hd.enAttente = new Map(parTransporteur.map((c) => [c.carrier, c.pending_count || 0]));
+  if (parTransporteur) {
+    // les speciaux et les poids comptent chez leur transporteur : ils s'y postent
+    hd.enAttente = new Map();
+    for (const c of parTransporteur.flatMap((l) => l.detail || l)) hd.enAttente.set(c.carrier, (hd.enAttente.get(c.carrier) || 0) + c.pending_count);
+  }
 
   const bouton = $("heure-drop-btn");
   const prochaine = hd.heures[0];

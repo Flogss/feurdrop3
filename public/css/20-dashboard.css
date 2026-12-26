@@ -308,6 +308,7 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
 .carrier[data-carrier="BJ"] { --c: var(--c-bj); }
 .carrier[data-carrier="LIT"] { --c: var(--c-lit); }
 .carrier[data-carrier="SPECIAL"] { --c: var(--c-special); }
+.carrier[data-carrier="POIDS"] { --c: var(--c-poids); }
 
 .carrier-dot {
   width: 10px;

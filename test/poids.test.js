@@ -162,3 +162,56 @@ test("une dette payee en entier emporte aussi ses poids", async () => {
   db.markSenderPaid("Alice");
   assert.equal(await poidsDe("Alice"), undefined);
 });
+
+// --- « À poster » et la tournee : les poids a part, comme les speciaux ---------------
+
+const pret = (carrier, extra = {}) => {
+  const c = db.addColis("Alice", { fileId: `F-${Math.random()}`, fileKind: "pdf", carrier, ...extra });
+  db.markPrinted([c.id], "test");
+  return c.id;
+};
+const statut = (id) => db.getColisById(id).status;
+
+test("« Dropper » DPD n'emporte pas ses poids ; on choisit les transporteurs de poids a dropper", async () => {
+  const dpd = pret("DPD");
+  const poidsDpd = pret("DPD", { poidsG: 3400 });
+  const poidsMr = pret("MR", { poidsG: 2000 });
+  const sansTransporteur = pret(null, { poidsG: 1000 });
+  const special = pret("DPD", { type: "special" });
+
+  const { byCarrier } = (await app.appel("/api/stats")).json;
+  assert.equal(byCarrier.find((c) => c.carrier === "DPD").pending_count, 1);
+  const ligne = byCarrier.find((c) => c.carrier === "POIDS");
+  assert.equal(ligne.pending_count, 3);
+  assert.deepEqual(ligne.detail.map((d) => d.carrier).sort(), ["DPD", "Inconnu", "MR"]);
+  assert.deepEqual((await app.appel("/api/colis/poids")).json.poids, ligne.detail);
+
+  const poste = (chemin, corps = {}) => app.appel(chemin, { methode: "POST", corps });
+  assert.equal((await poste("/api/colis/drop-carrier/DPD")).json.count, 1);
+  assert.deepEqual([dpd, poidsDpd, special].map(statut), ["dropped", "pending", "pending"]);
+
+  // rien de choisi : refuse
+  assert.equal((await poste("/api/colis/drop-poids", { carriers: [] })).status, 400);
+  assert.equal((await poste("/api/colis/drop-poids", { carriers: ["DPD", "Inconnu"] })).json.count, 2);
+  assert.deepEqual([poidsDpd, sansTransporteur, poidsMr, special].map(statut), ["dropped", "dropped", "pending", "pending"]);
+  // l'app, qui n'a pas le choix : « POIDS » = tous ceux qui restent
+  assert.equal((await poste("/api/colis/drop-carrier/POIDS")).json.count, 1);
+  assert.deepEqual([poidsMr, special].map(statut), ["dropped", "pending"]);
+});
+
+test("en tournee, les poids s'emportent a part", () => {
+  const mr = pret("MR");
+  const poidsMr = pret("MR", { poidsG: 2000 });
+  const litMr = pret("MR", { type: "lit", poidsG: 5000 });
+  const groupes = db.getTourChoix().groupes.map((g) => [g.id, g.transporteurs.map((t) => `${t.cle} ${t.count}`)]);
+  assert.deepEqual(groupes, [["normal", ["normal:MR 1"]], ["poids", ["poids:MR 1"]], ["lit", ["lit:MR 1"]]]);
+
+  db.startTour(["normal:MR"]);
+  assert.equal(db.dropAll().count, 1);
+  assert.deepEqual([mr, poidsMr, litMr].map(statut), ["dropped", "pending", "pending"]);
+  db.startTour(["poids:MR"]);
+  assert.deepEqual(db.getTourSelectionNoms(), ["Poids Mondial Relay"]);
+  assert.equal(db.dropAll().count, 1);
+  assert.deepEqual([poidsMr, litMr].map(statut), ["dropped", "pending"]);
+  db.endTour();
+});

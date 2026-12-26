@@ -33,8 +33,9 @@ const CARRIER_LABELS = {
   GLS: "GLS",
   DHL: "DHL",
   BJ: "BJ (boîtes jaunes)",
-  // la categorie des speciaux (leur ligne a part dans « À poster »)
+  // les categories des speciaux et des poids (leur ligne a part dans « À poster »)
   SPECIAL: "Spéciaux",
+  POIDS: "Poids",
   Inconnu: "Non reconnu",
 };
 

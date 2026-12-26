@@ -30,8 +30,8 @@ const {
   mergeSenderInto,
   getCarrierSummary,
   dropByCarrier,
-  dropSpecials,
-  getSpecialSummary,
+  dropDuGroupe,
+  getDetailGroupe,
   dropAll,
   dropAllExceptLit,
   dropBySender,
@@ -442,16 +442,19 @@ router.post("/colis/drop-carrier/:carrier", (req, res) => {
   res.json({ ok: true, count: dropped.count, value: dropped.value, restants: dropped.restants, stocks: consumeStock(dropped) });
 });
 
-// Les speciaux des seuls transporteurs choisis : { carriers: ["LP", "MR"] }.
-router.get("/colis/specials", (req, res) => {
-  res.json({ specials: getSpecialSummary() });
-});
+// Les speciaux, ou les poids, des seuls transporteurs choisis :
+// { carriers: ["LP", "MR"] }.
+for (const [nom, groupe] of [["specials", "SPECIAL"], ["poids", "POIDS"]]) {
+  router.get(`/colis/${nom}`, (req, res) => {
+    res.json({ [nom]: getDetailGroupe(groupe) });
+  });
 
-router.post("/colis/drop-specials", (req, res) => {
-  const dropped = dropSpecials(req.body?.carriers);
-  if (!dropped) return res.status(400).json({ error: "Choisis au moins un transporteur de spéciaux à dropper" });
-  res.json({ ok: true, count: dropped.count, value: dropped.value, restants: dropped.restants, stocks: consumeStock(dropped) });
-});
+  router.post(`/colis/drop-${nom}`, (req, res) => {
+    const dropped = dropDuGroupe(groupe, req.body?.carriers);
+    if (!dropped) return res.status(400).json({ error: "Choisis au moins un transporteur à dropper" });
+    res.json({ ok: true, count: dropped.count, value: dropped.value, restants: dropped.restants, stocks: consumeStock(dropped) });
+  });
+}
 
 // +n / -n colis a la main. Plusieurs appuis rapides arrivent en une seule
 // operation (`n`) : chacun compte, aucun n'est perdu.

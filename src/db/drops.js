@@ -4,38 +4,35 @@ const { db, transaction } = require("./connexion");
 const { journalise, colisJournal, plurielJournal } = require("./journal");
 const { adjustStock, getStocks } = require("./reglages");
 const { tourScope, endTourIfEmpty } = require("./tournee");
-const { CARRIER_GROUP_SQL, PRET_SQL } = require("./sql");
+const { CARRIER_GROUP_SQL, PRINT_GROUP_SQL, GROUPES_A_PART, PRET_SQL } = require("./sql");
 const { carrierLabel } = require("../carrier");
 
-// Les speciaux ont leur propre ligne (« SPECIAL ») : « Dropper » sur La Poste
-// ne les emporte plus avec les etiquettes classiques. La ligne des speciaux
-// detaille ses transporteurs (`detail`), pour choisir lesquels dropper.
-const SPECIAL_GROUP_SQL = `CASE WHEN type = 'special' THEN 'SPECIAL' ELSE ${CARRIER_GROUP_SQL} END`;
-
+// Les speciaux et les poids ont leur propre ligne (« SPECIAL », « POIDS ») :
+// « Dropper » sur La Poste ne les emporte pas avec les etiquettes classiques.
+// Leur ligne detaille ses transporteurs (`detail`), pour choisir lesquels dropper.
 function getCarrierSummary() {
   const { clause, params } = tourScope();
   const lignes = db
     .prepare(
-      `SELECT ${SPECIAL_GROUP_SQL} AS carrier, COUNT(*) AS pending_count, ROUND(SUM(price), 2) AS pending_value
+      `SELECT ${PRINT_GROUP_SQL} AS carrier, COUNT(*) AS pending_count, ROUND(SUM(price), 2) AS pending_value
        FROM colis WHERE status = 'pending'${clause}
-       GROUP BY ${SPECIAL_GROUP_SQL} ORDER BY pending_count DESC`
+       GROUP BY ${PRINT_GROUP_SQL} ORDER BY pending_count DESC`
     )
     .all(...params);
-  const special = lignes.find((l) => l.carrier === "SPECIAL");
-  if (special) special.detail = getSpecialSummary();
+  for (const l of lignes) if (GROUPES_A_PART.includes(l.carrier)) l.detail = getDetailGroupe(l.carrier);
   return lignes;
 }
 
-// Les speciaux en attente, par transporteur.
-function getSpecialSummary() {
+// Les speciaux (ou les poids) en attente, par transporteur.
+function getDetailGroupe(groupe) {
   const { clause, params } = tourScope();
   return db
     .prepare(
-      `SELECT COALESCE(carrier, 'Inconnu') AS carrier, COUNT(*) AS pending_count, ROUND(SUM(price), 2) AS pending_value
-       FROM colis WHERE status = 'pending' AND type = 'special'${clause}
-       GROUP BY COALESCE(carrier, 'Inconnu') ORDER BY pending_count DESC`
+      `SELECT ${CARRIER_GROUP_SQL} AS carrier, COUNT(*) AS pending_count, ROUND(SUM(price), 2) AS pending_value
+       FROM colis WHERE status = 'pending' AND ${PRINT_GROUP_SQL} = ?${clause}
+       GROUP BY ${CARRIER_GROUP_SQL} ORDER BY pending_count DESC`
     )
-    .all(...params);
+    .all(groupe, ...params);
 }
 
 // Signale les colis qui viennent de passer en drope, d'ou que vienne le drop
@@ -87,27 +84,25 @@ function dropWhere(extraSql, extraParams = [], { libelle = "", finDeTournee = fa
 }
 
 // « Dropper » sur un transporteur : ses etiquettes classiques (et ses LIT),
-// jamais ses speciaux -- ils se droppent a part, transporteur par transporteur
-// (dropSpecials). « SPECIAL » : tous les speciaux (anciennes versions de
-// l'app, qui n'ont pas le choix).
+// jamais ses speciaux ni ses poids -- ils se droppent a part, transporteur par
+// transporteur (dropDuGroupe). « SPECIAL », « POIDS » : tous (l'app et ses
+// anciennes versions, qui n'ont pas le choix).
 function dropByCarrier(carrier) {
-  const libelle = carrier === "Inconnu" ? "Transporteur inconnu" : carrierLabel(carrier);
-  if (carrier === "BJ") return dropWhere(" AND type = 'bj'", [], { libelle: "Boîte jaune" });
-  if (carrier === "SPECIAL") return dropWhere(" AND type = 'special'", [], { libelle: "Spéciaux (tous)" });
-  if (carrier === "Inconnu") return dropWhere(" AND type NOT IN ('bj', 'special') AND carrier IS NULL", [], { libelle });
-  return dropWhere(" AND type NOT IN ('bj', 'special') AND carrier = ?", [carrier], { libelle });
+  const libelle =
+    carrier === "Inconnu"
+      ? "Transporteur inconnu"
+      : carrier === "BJ"
+        ? "Boîte jaune"
+        : `${carrierLabel(carrier)}${GROUPES_A_PART.includes(carrier) ? " (tous)" : ""}`;
+  return dropWhere(` AND ${PRINT_GROUP_SQL} = ?`, [carrier], { libelle });
 }
 
-// Les speciaux des transporteurs choisis, et eux seuls.
-function dropSpecials(carriers) {
+// Les speciaux (ou les poids) des transporteurs choisis, et eux seuls.
+function dropDuGroupe(groupe, carriers) {
   const codes = [...new Set((Array.isArray(carriers) ? carriers : []).map((c) => String(c).trim()).filter(Boolean))].slice(0, 20);
   if (!codes.length) return null;
-  const connus = codes.filter((c) => c !== "Inconnu");
-  const conds = [];
-  if (connus.length) conds.push(`carrier IN (${connus.map(() => "?").join(",")})`);
-  if (codes.includes("Inconnu")) conds.push("carrier IS NULL");
-  const libelle = `Spéciaux ${codes.map((c) => (c === "Inconnu" ? "sans transporteur" : carrierLabel(c))).join(", ")}`;
-  return dropWhere(` AND type = 'special' AND (${conds.join(" OR ")})`, connus, { libelle });
+  const libelle = `${carrierLabel(groupe)} ${codes.map((c) => (c === "Inconnu" ? "sans transporteur" : carrierLabel(c))).join(", ")}`;
+  return dropWhere(` AND ${PRINT_GROUP_SQL} = ? AND ${CARRIER_GROUP_SQL} IN (${codes.map(() => "?").join(",")})`, [groupe, ...codes], { libelle });
 }
 
 // Redrop d'un colis oublie (dropé, mais jamais pris en charge) : il revient
@@ -211,11 +206,11 @@ function restoreStock({ count = 0, bj = 0, redrops = null } = {}) {
 
 module.exports = {
   getCarrierSummary,
-  getSpecialSummary,
+  getDetailGroupe,
   evenements,
   dropWhere,
   dropByCarrier,
-  dropSpecials,
+  dropDuGroupe,
   redropColis,
   dropAll,
   dropAllExceptLit,

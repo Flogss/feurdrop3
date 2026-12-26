@@ -403,6 +403,22 @@ test("/imprime : l'equipe recoit le PDF fusionne, les etiquettes passent imprime
   assert.ok(await faux.attends(() => db.getColisById(a.id).printed_at && db.getColisById(b.id).printed_at), "marquees imprimees");
 });
 
+test("/imprime poids : la liasse des poids seule, le reste du transporteur attend", async () => {
+  const lourd = db.addColis("Alice", { fileId: "PDF-L", fileKind: "pdf", carrier: "GLS", poidsG: 3400 });
+  const leger = db.addColis("Alice", { fileId: "PDF-M", fileKind: "pdf", carrier: "GLS" });
+  faux.fichier("PDF-L", await etiquettePdf("LOURD"));
+  faux.fichier("PDF-M", await etiquettePdf("LEGER"));
+
+  faux.livre(commande(ADMIN, "/imprime poids"));
+  const recu = await faux.attends(
+    () => faux.appelsDe("sendDocument").some((x) => /etiquettes-poids\.pdf/.test(x.params._fichiers?.document?.nom || "")),
+    15000
+  );
+  assert.ok(recu, "le PDF des poids est envoye");
+  assert.ok(await faux.attends(() => db.getColisById(lourd.id).printed_at), "le poids est marque imprime");
+  assert.equal(db.getColisById(leger.id).printed_at, null, "le colis sans poids attend toujours");
+});
+
 test("/fusion puis /stopfusion : les fichiers ne comptent pas et reviennent fusionnes", async () => {
   const avant = db.db.prepare("SELECT COUNT(*) AS n FROM colis").get().n;
   faux.livre(commande(ADMIN, "/fusion"));

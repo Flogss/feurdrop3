@@ -112,7 +112,7 @@ document.addEventListener("click", async (e) => {
   if (!cible) return;
   const d = cible.dataset;
 
-  // les speciaux : on choisit leurs transporteurs
+  // les speciaux et les poids : on choisit leurs transporteurs
   if (cible.matches("[data-drop-speciaux]")) return choisirSpeciaux(cible);
 
   if (d.markPaid) {

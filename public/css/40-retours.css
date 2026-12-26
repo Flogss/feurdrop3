@@ -110,7 +110,7 @@ a.toast-lien { color: inherit; text-decoration: none; cursor: pointer; }
 .sheet-layer.closing .sheet-backdrop { animation: fade-out var(--t-3) var(--ease-in) forwards; }
 .sheet-layer.closing .sheet { animation: sheet-out 260ms var(--ease-in) forwards; }
 /* Depart en tournee : les transporteurs a emporter, en puces qu'on coche.
-   Les categories (Specials, LIT) cochent ou decochent tous les leurs. */
+   Les categories (Specials, Poids, LIT) cochent ou decochent tous les leurs. */
 .tour-sheet { max-width: 560px; max-height: calc(100dvh - 24px - env(safe-area-inset-top)); display: flex; flex-direction: column; }
 .tour-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .tour-sheet-head .btn { color: rgb(var(--violet-300)); }
@@ -120,6 +120,7 @@ a.toast-lien { color: inherit; text-decoration: none; cursor: pointer; }
 .tour-groupe.is-new { animation: tour-groupe-in var(--t-5) var(--ease-out) both; }
 .tour-groupe.is-new:nth-child(2) { animation-delay: 70ms; }
 .tour-groupe.is-new:nth-child(3) { animation-delay: 140ms; }
+.tour-groupe.is-new:nth-child(4) { animation-delay: 210ms; }
 @keyframes tour-groupe-in { from { opacity: 0; transform: translate3d(0, 12px, 0); filter: blur(4px); } }
 .tour-groupe-nom { font: 650 12px/1 var(--font-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
 .tour-choix { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -148,13 +149,16 @@ a.toast-lien { color: inherit; text-decoration: none; cursor: pointer; }
 }
 .tour-coche .icon { width: 14px; height: 14px; stroke-width: 2.6; }
 .tour-categorie-special { --k: var(--special-rgb); }
+.tour-categorie-poids { --k: var(--c-poids); }
 .tour-categorie-lit { --k: var(--teal-rgb); }
 .tour-categorie[aria-pressed="true"], .tour-categorie[aria-pressed="mixed"] { color: var(--text); border-color: rgb(var(--k) / 0.5); background: rgb(var(--k) / 0.12); }
 .tour-categorie[aria-pressed="true"] .tour-coche, .tour-categorie[aria-pressed="mixed"] .tour-coche {
   background: rgb(var(--k)); border-color: rgb(var(--k)); color: #120e1c; transform: scale(1.05);
 }
 
-/* « Choisir » : combien de chaque transporteur coche (toutes par defaut) */
+/* « Choisir » : les memes groupes de puces qu'au depart en tournee, puis
+   combien de chaque transporteur coche (toutes par defaut) */
+.imp-choix-puces { display: contents; }
 .imp-qtes { display: flex; flex-direction: column; gap: 6px; }
 .imp-qte {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; padding: 6px 6px 6px 14px;
@@ -162,8 +166,9 @@ a.toast-lien { color: inherit; text-decoration: none; cursor: pointer; }
   transition: border-color var(--t-3), background-color var(--t-3);
 }
 .imp-qte.is-partiel { border-color: rgb(var(--c) / 0.45); background: rgb(var(--c) / 0.08); }
-.imp-qte-nom { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.imp-qte-nom { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.25; text-wrap: balance; color: var(--text); }
 .imp-qte-pas { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.05); border: 1px solid var(--line); }
+.imp-qte-btn, .imp-qte-sur { border: 0; background: none; }
 .imp-qte-btn {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
   font: 600 18px/1 var(--font-sans); color: var(--text);
@@ -186,6 +191,10 @@ a.toast-lien { color: inherit; text-decoration: none; cursor: pointer; }
 }
 .imp-qte-sur:hover:not(:disabled) { background: rgb(var(--accent-rgb) / 0.14); }
 .imp-qte-sur:disabled { color: var(--text-3); cursor: default; }
+@media (max-width: 479px) {
+  .imp-qte { padding-left: 10px; }
+  .imp-qte-sur { min-width: 44px; padding: 0 4px; }
+}
 
 /* Heures de drop : les heures prevues, puis le formulaire (nouvelle heure
    ou modification de celle qu'on a touchee). */

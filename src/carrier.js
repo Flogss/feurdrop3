@@ -34,11 +34,12 @@ function parseCarrier(input) {
   return null;
 }
 
-// "SPECIAL" n'est pas un transporteur : c'est la categorie des speciaux dans
-// la file d'impression, comme "LIT". Il n'est donc pas dans CARRIERS -- il n'a
-// rien a faire dans /transporteur -- mais il lui faut un nom lisible.
+// "SPECIAL" et "POIDS" ne sont pas des transporteurs : ce sont des categories
+// de la file d'impression, comme "LIT". Ils ne sont donc pas dans CARRIERS --
+// ils n'ont rien a faire dans /transporteur -- mais il leur faut un nom lisible.
 function carrierLabel(code) {
   if (code === "SPECIAL") return "Spéciaux";
+  if (code === "POIDS") return "Poids";
   const found = CARRIERS.find((c) => c.code === code);
   return found ? found.label : code;
 }

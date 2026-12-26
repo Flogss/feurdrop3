@@ -92,6 +92,7 @@
   --c-bj: 255 214 51;
   --c-lit: var(--teal-rgb);
   --c-special: var(--special-rgb);
+  --c-poids: var(--violet-300);
   --c-unknown: 140 136 156;
 }
 

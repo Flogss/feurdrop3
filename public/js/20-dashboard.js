@@ -239,10 +239,10 @@ function renderCarriers(byCarrier) {
     videHtml: vide("party", "Rien à poster", "Tout est dropé, beau travail.", true),
     html: (c) => {
       const part = total ? c.pending_count / total : 0;
-      // les speciaux : une ligne a part, detaillee par transporteur ; on
-      // choisit ceux qu'on droppe (jamais emportes par « Dropper » La Poste)
-      const special = c.carrier === "SPECIAL";
-      const detail = special && c.detail?.length ? ` · ${c.detail.map((d) => `${escapeHtml(CARRIER_LABELS[d.carrier] || d.carrier)} ${entier(d.pending_count)}`).join(", ")}` : "";
+      // les speciaux et les poids : une ligne a part, detaillee par transporteur ;
+      // on choisit ceux qu'on droppe (jamais emportes par « Dropper » La Poste)
+      const aPart = GROUPES_A_PART[c.carrier];
+      const detail = aPart && c.detail?.length ? ` · ${c.detail.map((d) => `${escapeHtml(CARRIER_LABELS[d.carrier] || d.carrier)} ${entier(d.pending_count)}`).join(", ")}` : "";
       return `
       <div class="lrow carrier" data-carrier="${escapeAttr(c.carrier)}" data-key="${escapeAttr(c.carrier)}">
         <span class="carrier-dot"></span>
@@ -252,8 +252,8 @@ function renderCarriers(byCarrier) {
           <div class="share"><span style="--w:${avant.get(c.carrier) || 0}" data-w="${part.toFixed(3)}"></span></div>
         </div>
         ${
-          special
-            ? `<button class="btn btn-sm btn-tinted" data-drop-speciaux type="button" aria-haspopup="dialog">Choisir…</button>`
+          aPart
+            ? `<button class="btn btn-sm btn-tinted" data-drop-speciaux="${escapeAttr(c.carrier)}" type="button" aria-haspopup="dialog">Choisir…</button>`
             : `<button class="btn btn-sm btn-tinted" data-drop-carrier="${escapeAttr(c.carrier)}" type="button">Dropper</button>`
         }
       </div>`;
@@ -609,16 +609,22 @@ $("tour-btn").addEventListener("click", async (e) => {
   await choisirTournee(bouton);
 });
 
-// --- Dropper des speciaux : par transporteur ----------------------------------------
+// --- Dropper des speciaux ou des poids : par transporteur ---------------------------
 // « Dropper » sur La Poste n'emporte que ses etiquettes classiques ; les
-// speciaux se droppent ici, en cochant leurs transporteurs.
-const choixSpeciaux = { liste: [], selection: new Set(), bouton: null };
+// speciaux et les poids se droppent ici (la meme fenetre), en cochant leurs
+// transporteurs.
+const GROUPES_A_PART = {
+  SPECIAL: { route: "specials", un: "spécial", des: "spéciaux" },
+  POIDS: { route: "poids", un: "poids", des: "poids" },
+};
+const choixSpeciaux = { groupe: GROUPES_A_PART.SPECIAL, liste: [], selection: new Set() };
 
 async function choisirSpeciaux(bouton) {
-  let r;
+  const groupe = GROUPES_A_PART[bouton.dataset.dropSpeciaux];
+  let liste;
   try {
     occupe(bouton, true);
-    r = await fetchJSON("/api/colis/specials");
+    liste = (await fetchJSON(`/api/colis/${groupe.route}`))[groupe.route];
   } catch (err) {
     secoue(bouton);
     toast(err.message || "Connexion impossible", "error");
@@ -626,11 +632,12 @@ async function choisirSpeciaux(bouton) {
   } finally {
     occupe(bouton, false);
   }
-  if (!r.specials.length) return toast("Aucun spécial à dropper", "info");
-  choixSpeciaux.liste = r.specials;
+  if (!liste.length) return toast(`Aucun ${groupe.un} à dropper`, "info");
+  choixSpeciaux.groupe = groupe;
+  choixSpeciaux.liste = liste;
   // rien de coche au depart : on choisit ce qu'on droppe
-  choixSpeciaux.selection = new Set(r.specials.length === 1 ? [r.specials[0].carrier] : []);
-  choixSpeciaux.bouton = bouton;
+  choixSpeciaux.selection = new Set(liste.length === 1 ? [liste[0].carrier] : []);
+  $("speciaux-sheet-title").textContent = `Quels ${groupe.des} dropper ?`;
   rendChoixSpeciaux();
   const couche = $("speciaux-sheet");
   couche.classList.remove("closing");
@@ -649,7 +656,7 @@ function fermeChoixSpeciaux() {
 }
 
 function rendChoixSpeciaux() {
-  const sel = choixSpeciaux.selection;
+  const { selection: sel, groupe } = choixSpeciaux;
   $("speciaux-choix").innerHTML = choixSpeciaux.liste
     .map(
       (t) => `
@@ -662,7 +669,7 @@ function rendChoixSpeciaux() {
   const count = pris.reduce((n, t) => n + t.pending_count, 0);
   const value = pris.reduce((n, t) => n + t.pending_value, 0);
   $("speciaux-tout").textContent = pris.length === choixSpeciaux.liste.length ? "Aucun" : "Tout";
-  $("speciaux-resume").innerHTML = pris.length ? `<b>${pluriel(count, "spécial", "spéciaux")}</b> à dropper · ${euro(value)}` : "Choisis les spéciaux à dropper.";
+  $("speciaux-resume").innerHTML = pris.length ? `<b>${pluriel(count, groupe.un, groupe.des)}</b> à dropper · ${euro(value)}` : `Choisis les ${groupe.des} à dropper.`;
   $("speciaux-dropper").disabled = pris.length === 0;
 }
 
@@ -689,25 +696,26 @@ document.addEventListener("keydown", (e) => {
 });
 $("speciaux-dropper").addEventListener("click", (e) => {
   const carriers = [...choixSpeciaux.selection];
+  const { groupe } = choixSpeciaux;
   if (!carriers.length) return;
   const noms = carriers.map((c) => (c === "Inconnu" ? "sans transporteur" : CARRIER_LABELS[c] || c)).join(", ");
   agir(
     e.currentTarget,
     async () => {
-      const r = await postJSON("/api/colis/drop-specials", { carriers });
+      const r = await postJSON(`/api/colis/drop-${groupe.route}`, { carriers });
       fermeChoixSpeciaux();
       await refreshAll();
       return r;
     },
-    { succes: (r) => messageDrop(r, ` · spéciaux ${noms}`), eclats: true }
+    { succes: (r) => messageDrop(r, ` · ${groupe.des} ${noms}`), eclats: true }
   );
 });
 
 // --- Choix de la tournee ---------------------------------------------------------
-// Au depart, on coche les transporteurs qu'on va poster ; les speciaux et les
-// LIT ont leur propre categorie : la toucher prend (ou laisse) tous ses
-// transporteurs, chacun restant decochable. Seul ce qui est coche part dans
-// le sac : compteurs, retour de tournee et suivi des expediteurs.
+// Au depart, on coche les transporteurs qu'on va poster ; les speciaux, les
+// poids et les LIT ont leur propre categorie : la toucher prend (ou laisse)
+// tous ses transporteurs, chacun restant decochable. Seul ce qui est coche part
+// dans le sac : compteurs, retour de tournee et suivi des expediteurs.
 const choixTournee = { groupes: [], selection: new Set(), bouton: null };
 
 async function choisirTournee(bouton) {
@@ -746,13 +754,14 @@ function fermeChoixTournee() {
   }, prefersReducedMotion ? 0 : 260);
 }
 
-function rendChoixTournee({ premier = false } = {}) {
-  const sel = choixTournee.selection;
+// Les groupes et leurs puces, au depart en tournee comme pour choisir quoi
+// imprimer (70-impression.js) : [{ id, nom, transporteurs: [{ cle, code, nom, count }] }]
+function groupesHtml(groupes, sel, premier = false) {
   const puce = (t) => `
     <button class="tour-puce carrier" type="button" data-cle="${escapeAttr(t.cle)}" data-carrier="${escapeAttr(t.code)}" aria-pressed="${sel.has(t.cle)}">
       <i class="carrier-dot"></i><span>${escapeHtml(t.nom)}</span><b>${entier(t.count)}</b>
     </button>`;
-  $("tour-groupes").innerHTML = choixTournee.groupes
+  return groupes
     .map((g) => {
       const cles = g.transporteurs.map((t) => t.cle);
       const pris = cles.filter((c) => sel.has(c)).length;
@@ -768,6 +777,30 @@ function rendChoixTournee({ premier = false } = {}) {
       return `<section class="tour-groupe${premier ? " is-new" : ""}">${tete}<div class="tour-choix">${g.transporteurs.map(puce).join("")}</div></section>`;
     })
     .join("");
+}
+
+// Un appui sur une puce, ou sur l'en-tete d'un groupe (tous les siens). Faux : a cote.
+function basculeChoix(e, groupes, sel) {
+  const puce = e.target.closest(".tour-puce");
+  const categorie = e.target.closest(".tour-categorie");
+  if (puce) {
+    const cle = puce.dataset.cle;
+    if (sel.has(cle)) sel.delete(cle);
+    else sel.add(cle);
+  } else if (categorie) {
+    const cles = groupes.find((g) => g.id === categorie.dataset.groupe).transporteurs.map((t) => t.cle);
+    const tousPris = cles.every((c) => sel.has(c));
+    for (const c of cles) tousPris ? sel.delete(c) : sel.add(c);
+  } else {
+    return false;
+  }
+  haptique();
+  return true;
+}
+
+function rendChoixTournee({ premier = false } = {}) {
+  const sel = choixTournee.selection;
+  $("tour-groupes").innerHTML = groupesHtml(choixTournee.groupes, sel, premier);
 
   const tous = choixTournee.groupes.flatMap((g) => g.transporteurs);
   const pris = tous.filter((t) => sel.has(t.cle));
@@ -783,23 +816,7 @@ function rendChoixTournee({ premier = false } = {}) {
 }
 
 $("tour-groupes").addEventListener("click", (e) => {
-  const puce = e.target.closest(".tour-puce");
-  const categorie = e.target.closest(".tour-categorie");
-  const sel = choixTournee.selection;
-  if (puce) {
-    const cle = puce.dataset.cle;
-    if (sel.has(cle)) sel.delete(cle);
-    else sel.add(cle);
-  } else if (categorie) {
-    const groupe = choixTournee.groupes.find((g) => g.id === categorie.dataset.groupe);
-    const cles = groupe.transporteurs.map((t) => t.cle);
-    const tousPris = cles.every((c) => sel.has(c));
-    for (const c of cles) tousPris ? sel.delete(c) : sel.add(c);
-  } else {
-    return;
-  }
-  haptique();
-  rendChoixTournee();
+  if (basculeChoix(e, choixTournee.groupes, choixTournee.selection)) rendChoixTournee();
 });
 
 $("tour-tout").addEventListener("click", () => {

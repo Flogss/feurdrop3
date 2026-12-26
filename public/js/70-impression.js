@@ -300,6 +300,9 @@ function poseListe(liste, memoire, anime) {
 // a besoin d'etre dropee quand on l'a postee, colis par colis.
 function lignesColis(colis, scope) {
   const imprimee = scope === "printed";
+  // les speciaux et les poids melangent les transporteurs : chaque ligne dit le sien
+  const chez = (c) =>
+    c.poids || c.type === "special" ? ` · ${c.poids ? `${kilos(c.poids)} ` : ""}${escapeHtml(CARRIER_LABELS[c.carrier || "Inconnu"] || c.carrier)}` : "";
   return colis
     .map(
       (c) => `<div class="imp-row${c.note ? " noted" : ""}" data-row="${c.id}">
@@ -311,7 +314,7 @@ function lignesColis(colis, scope) {
                 }">#${c.special.numero}${ico("key")}${c.special.code ? "" : "?"}</span>`
               : ""
           }${escapeHtml(c.fileName || `colis #${c.id}`)}</div>
-          <div class="imp-row-sub">${escapeHtml(c.sender)} · ${euro(c.price)}${c.kind === "image" ? " · photo" : ""}</div>
+          <div class="imp-row-sub">${escapeHtml(c.sender)}${chez(c)} · ${euro(c.price)}${c.kind === "image" ? " · photo" : ""}</div>
           ${c.note ? `<div class="imp-row-note">${ico("note")}<span>${escapeHtml(c.note)}</span></div>` : ""}
         </div>
         <div class="imp-row-actions">
@@ -528,14 +531,15 @@ $("imp-all").addEventListener("click", (e) => lancerImpression(e.currentTarget, 
 
 // --- « Choisir » : les transporteurs a imprimer ----------------------------------
 // Une seule liasse avec les transporteurs coches (thermique 4x6 : les LIT
-// gardent leur categorie, ils sortent sur le rouleau). Le choix est retenu
-// d'une fois sur l'autre. Chaque transporteur coche peut ne sortir qu'en
-// partie (« Combien ? ») : toutes ses etiquettes par defaut, et les n
-// premieres de sa file sinon (les annotees d'abord).
-const impChoix = { categories: [], selection: new Set(), quantites: new Map() };
+// gardent leur categorie, ils sortent sur le rouleau). Les speciaux et les
+// poids se choisissent a part, chacun par transporteur (cle « POIDS:DPD »).
+// Le choix est retenu d'une fois sur l'autre. Chaque transporteur coche peut
+// ne sortir qu'en partie (« Combien ? ») : toutes ses etiquettes par defaut,
+// et les n premieres de sa file sinon (les annotees d'abord).
+const impChoix = { groupes: [], categories: [], selection: new Set(), quantites: new Map() };
 
 // combien d'un transporteur partent : sa quantite, bornee a ce qui attend
-const impQuantite = (c) => Math.min(c.count, Math.max(1, impChoix.quantites.get(c.code) ?? c.count));
+const impQuantite = (c) => Math.min(c.count, Math.max(1, impChoix.quantites.get(c.cle) ?? c.count));
 
 function impChoixRetenu() {
   try {
@@ -546,11 +550,19 @@ function impChoixRetenu() {
 }
 
 function ouvreChoixImpression() {
-  impChoix.categories = (impAFaire?.categories || []).filter((c) => !c.roll && c.count > 0);
-  if (!impChoix.categories.length) return;
-  const codes = impChoix.categories.map((c) => c.code);
-  const retenu = [...impChoixRetenu()].filter((c) => codes.includes(c));
-  impChoix.selection = new Set(retenu.length ? retenu : codes);
+  const lignes = (impAFaire?.categories || []).filter((c) => !c.roll && c.count > 0);
+  if (!lignes.length) return;
+  const puce = (c, groupe) => ({ cle: c.code, code: c.carrier || c.code, nom: c.label, titre: [groupe, c.label].filter(Boolean).join("\u00a0· "), count: c.count, noted: c.noted });
+  impChoix.groupes = [
+    { id: "normal", nom: "Transporteurs", transporteurs: lignes.filter((c) => !c.detail).map((c) => puce(c)) },
+    ...lignes.filter((c) => c.detail).map((g) => ({ id: g.code.toLowerCase(), nom: g.label, transporteurs: g.detail.map((c) => puce(c, g.label)) })),
+  ].filter((g) => g.transporteurs.length);
+  impChoix.categories = impChoix.groupes.flatMap((g) => g.transporteurs);
+  const cles = impChoix.categories.map((c) => c.cle);
+  // (« SPECIAL » : un choix retenu avant qu'ils se choisissent par transporteur)
+  const avant = impChoixRetenu();
+  const retenu = cles.filter((c) => avant.has(c) || avant.has(c.split(":")[0]));
+  impChoix.selection = new Set(retenu.length ? retenu : cles);
   // chaque fois : toutes (la file a pu changer depuis)
   impChoix.quantites = new Map();
   rendChoixImpression();
@@ -573,15 +585,8 @@ function fermeChoixImpression() {
 
 function rendChoixImpression() {
   const sel = impChoix.selection;
-  $("imp-choix-puces").innerHTML = impChoix.categories
-    .map(
-      (c) => `
-    <button class="tour-puce carrier" type="button" data-code="${escapeAttr(c.code)}" data-carrier="${escapeAttr(c.code)}" aria-pressed="${sel.has(c.code)}">
-      <i class="carrier-dot"></i><span>${escapeHtml(c.label)}</span><b>${entier(c.count)}</b>
-    </button>`
-    )
-    .join("");
-  const pris = impChoix.categories.filter((c) => sel.has(c.code));
+  $("imp-choix-puces").innerHTML = groupesHtml(impChoix.groupes, sel);
+  const pris = impChoix.categories.filter((c) => sel.has(c.cle));
   rendQuantites(pris);
   const count = pris.reduce((n, c) => n + impQuantite(c), 0);
   // les annotees sortent les premieres de leur file
@@ -600,18 +605,18 @@ let impQtesRendues = "";
 function rendQuantites(pris) {
   const bloc = $("imp-choix-quantites-bloc");
   bloc.hidden = pris.length === 0;
-  const cle = pris.map((c) => `${c.code}:${c.count}`).join(",");
+  const cle = pris.map((c) => `${c.cle}:${c.count}`).join(",");
   if (cle !== impQtesRendues) {
     impQtesRendues = cle;
     $("imp-choix-quantites").innerHTML = pris
       .map(
         (c) => `
-      <div class="imp-qte carrier" data-code="${escapeAttr(c.code)}" data-carrier="${escapeAttr(c.code)}">
-        <span class="imp-qte-nom"><i class="carrier-dot"></i>${escapeHtml(c.label)}</span>
+      <div class="imp-qte carrier" data-cle="${escapeAttr(c.cle)}" data-carrier="${escapeAttr(c.code)}">
+        <span class="imp-qte-nom"><i class="carrier-dot"></i>${escapeHtml(c.titre)}</span>
         <div class="imp-qte-pas">
-          <button class="imp-qte-btn" type="button" data-pas="-1" aria-label="Une ${escapeAttr(c.label)} de moins">−</button>
-          <input class="imp-qte-champ" type="number" inputmode="numeric" min="1" max="${c.count}" step="1" aria-label="Combien de ${escapeAttr(c.label)} imprimer">
-          <button class="imp-qte-btn" type="button" data-pas="1" aria-label="Une ${escapeAttr(c.label)} de plus">+</button>
+          <button class="imp-qte-btn" type="button" data-pas="-1" aria-label="Une ${escapeAttr(c.titre)} de moins">−</button>
+          <input class="imp-qte-champ" type="number" inputmode="numeric" min="1" max="${c.count}" step="1" aria-label="Combien de ${escapeAttr(c.titre)} imprimer">
+          <button class="imp-qte-btn" type="button" data-pas="1" aria-label="Une ${escapeAttr(c.titre)} de plus">+</button>
         </div>
         <button class="imp-qte-sur" type="button" data-tout aria-label="Toutes les ${entier(c.count)}">sur ${entier(c.count)}</button>
       </div>`
@@ -619,7 +624,7 @@ function rendQuantites(pris) {
       .join("");
   }
   for (const ligne of $("imp-choix-quantites").querySelectorAll(".imp-qte")) {
-    const c = pris.find((x) => x.code === ligne.dataset.code);
+    const c = pris.find((x) => x.cle === ligne.dataset.cle);
     if (!c) continue;
     const n = impQuantite(c);
     const champ = ligne.querySelector(".imp-qte-champ");
@@ -631,27 +636,27 @@ function rendQuantites(pris) {
   }
 }
 
-function changeQuantite(code, n) {
-  const c = impChoix.categories.find((x) => x.code === code);
+function changeQuantite(cle, n) {
+  const c = impChoix.categories.find((x) => x.cle === cle);
   if (!c || !Number.isFinite(n)) return;
-  impChoix.quantites.set(code, Math.min(c.count, Math.max(1, Math.round(n))));
+  impChoix.quantites.set(cle, Math.min(c.count, Math.max(1, Math.round(n))));
   rendChoixImpression();
 }
 
 $("imp-choix-quantites").addEventListener("click", (e) => {
   const ligne = e.target.closest(".imp-qte");
   if (!ligne) return;
-  const c = impChoix.categories.find((x) => x.code === ligne.dataset.code);
+  const c = impChoix.categories.find((x) => x.cle === ligne.dataset.cle);
   if (!c) return;
-  if (e.target.closest("[data-tout]")) changeQuantite(c.code, c.count);
-  else if (e.target.closest("[data-pas]")) changeQuantite(c.code, impQuantite(c) + Number(e.target.closest("[data-pas]").dataset.pas));
+  if (e.target.closest("[data-tout]")) changeQuantite(c.cle, c.count);
+  else if (e.target.closest("[data-pas]")) changeQuantite(c.cle, impQuantite(c) + Number(e.target.closest("[data-pas]").dataset.pas));
   else return;
   haptique();
 });
 $("imp-choix-quantites").addEventListener("input", (e) => {
   const champ = e.target.closest(".imp-qte-champ");
   if (!champ || champ.value === "") return;
-  changeQuantite(champ.closest(".imp-qte").dataset.code, Number(champ.value));
+  changeQuantite(champ.closest(".imp-qte").dataset.cle, Number(champ.value));
 });
 $("imp-choix-quantites").addEventListener("focusout", (e) => {
   // un champ laisse vide reprend sa valeur
@@ -660,16 +665,10 @@ $("imp-choix-quantites").addEventListener("focusout", (e) => {
 
 $("imp-choisir").addEventListener("click", ouvreChoixImpression);
 $("imp-choix-puces").addEventListener("click", (e) => {
-  const puce = e.target.closest(".tour-puce");
-  if (!puce) return;
-  const code = puce.dataset.code;
-  if (impChoix.selection.has(code)) impChoix.selection.delete(code);
-  else impChoix.selection.add(code);
-  haptique();
-  rendChoixImpression();
+  if (basculeChoix(e, impChoix.groupes, impChoix.selection)) rendChoixImpression();
 });
 $("imp-choix-tout").addEventListener("click", () => {
-  const tous = impChoix.categories.map((c) => c.code);
+  const tous = impChoix.categories.map((c) => c.cle);
   impChoix.selection = new Set(impChoix.selection.size === tous.length ? [] : tous);
   haptique();
   rendChoixImpression();
@@ -681,11 +680,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") fermeChoixImpression();
 });
 $("imp-choix-imprimer").addEventListener("click", () => {
-  const categories = impChoix.categories.map((c) => c.code).filter((c) => impChoix.selection.has(c));
+  const categories = impChoix.categories.map((c) => c.cle).filter((c) => impChoix.selection.has(c));
   if (!categories.length) return;
   // seulement les transporteurs pris en partie : les autres sortent en entier
   const quantites = Object.fromEntries(
-    impChoix.categories.filter((c) => impChoix.selection.has(c.code) && impQuantite(c) < c.count).map((c) => [c.code, impQuantite(c)])
+    impChoix.categories.filter((c) => impChoix.selection.has(c.cle) && impQuantite(c) < c.count).map((c) => [c.cle, impQuantite(c)])
   );
   try {
     localStorage.setItem("imp-choix", JSON.stringify(categories));

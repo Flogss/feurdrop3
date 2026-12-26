@@ -58,3 +58,40 @@ test("une quantite par transporteur : les n premieres de sa file (annotees d'abo
   // sans quantite, nulle, illisible ou trop grande : toutes
   for (const q of [null, {}, { LP: 0 }, { LP: "abc" }, { LP: 99 }]) assert.equal(ids(q).length, 7, JSON.stringify(q));
 });
+
+test("les poids ont leur categorie, comme les speciaux : jamais avec leur transporteur, et on choisit duquel", async () => {
+  const dpd = etiquette("dpd", "DPD");
+  // dans l'ordre d'arrivee Mondial Relay d'abord : la liasse sort transporteur par transporteur
+  const poidsMr = etiquette("mr-2kg", "MR", { poidsG: 2000 });
+  const poidsDpd = etiquette("dpd-3kg", "DPD", { poidsG: 3400 });
+  const spLp = etiquette("sp-lp", "LP", { type: "special" });
+  // un special, une BJ ou un LIT (rouleau) pese reste dans la sienne
+  const spMr = etiquette("sp-mr", "MR", { type: "special", poidsG: 1000 });
+  const bj = etiquette("bj-1kg", null, { type: "bj", poidsG: 1000 });
+  const lit = etiquette("lit-5kg", "DHL", { type: "lit", poidsG: 5000 });
+
+  const ids = (demande) => rowsFor({ scope: "new", ...demande }).map((r) => r.id);
+  assert.deepEqual(ids({ categorie: "DPD" }), [dpd.id]);
+  assert.deepEqual(ids({ categorie: "POIDS" }), [poidsDpd.id, poidsMr.id]);
+  assert.deepEqual(ids({ categorie: "SPECIAL" }), [spLp.id, spMr.id]);
+  assert.deepEqual(ids({ categorie: "BJ" }), [bj.id]);
+  assert.deepEqual(ids({ categorie: "LIT" }), [lit.id]);
+  // « Choisir » : ceux d'un seul transporteur, avec leur quantite
+  assert.deepEqual(ids({ categories: ["POIDS:DPD"] }), [poidsDpd.id]);
+  assert.deepEqual(ids({ categories: ["SPECIAL:MR"] }), [spMr.id]);
+  assert.deepEqual(ids({ categories: ["DPD", "POIDS:MR"] }).sort(), [dpd.id, poidsMr.id].sort());
+  const second = etiquette("dpd-1kg", "DPD", { poidsG: 1000 });
+  assert.deepEqual(ids({ categories: ["POIDS:DPD"], quantites: { "POIDS:DPD": 1 } }), [poidsDpd.id]);
+  // chaque etiquette une seule fois, meme demandee deux fois
+  const toutes = [dpd, poidsMr, poidsDpd, spLp, spMr, bj, second].map((c) => c.id);
+  assert.deepEqual(ids({ categorie: "*" }).sort((a, b) => a - b), toutes);
+  assert.deepEqual(ids({ categories: ["POIDS", "POIDS:DPD"] }), [poidsDpd.id, second.id, poidsMr.id]);
+
+  const { categories } = (await app.appel("/api/print/resume?scope=new")).json;
+  const poids = categories.find((c) => c.code === "POIDS");
+  assert.deepEqual([poids.label, poids.count], ["Poids", 3]);
+  assert.deepEqual(poids.detail.map((d) => [d.code, d.label, d.count]), [["POIDS:DPD", "DPD", 2], ["POIDS:MR", "Mondial Relay", 1]]);
+  assert.equal(categories.find((c) => c.code === "DPD").detail, undefined);
+  const { colis } = (await app.appel("/api/print/colis?categorie=POIDS&scope=new")).json;
+  assert.deepEqual(colis.map((c) => [c.carrier, c.poids]), [["DPD", 3400], ["DPD", 1000], ["MR", 2000]]);
+});

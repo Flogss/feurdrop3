@@ -55,6 +55,7 @@ function handlePrintCommand(bot, msg, rawName) {
     if (/^lits?$/i.test(rawName.trim())) return sendMergedLabels(bot, msg, "LIT");
     // les speciaux non plus : /imprime special sort leur liasse a part
     if (/^sp[eé]ciaux?$|^sp[eé]cial$/i.test(rawName.trim())) return sendMergedLabels(bot, msg, "SPECIAL");
+    if (/^poids?$/i.test(rawName.trim())) return sendMergedLabels(bot, msg, "POIDS");
     const carrier = parseCarrier(rawName);
     if (!carrier) {
       return replyEphemeral(bot, msg, `Transporteur inconnu : "${rawName.trim()}".\nAu choix : ${CARRIER_LIST_HINT}`);
@@ -76,6 +77,7 @@ const CARRIER_DOTS = {
   BJ: "🟨",
   LIT: "🧻",
   SPECIAL: "⭐",
+  POIDS: "⚖️",
   Inconnu: "⚠️",
 };
 

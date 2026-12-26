@@ -78,6 +78,8 @@ router.get("/resume", (req, res) => {
     // combien d'annotes : le site marque la categorie sans avoir a la deplier
     noted: row.noted || 0,
     roll: false,
+    // les speciaux et les poids : « Choisir » les propose par transporteur
+    detail: row.detail?.map((d) => ({ ...d, label: carrierLabel(d.carrier) })),
   }));
 
   const lit = countLitPrintable({ scope });
@@ -118,6 +120,7 @@ router.get("/colis", (req, res) => {
       // ou BJ et LIT masquent le transporteur
       carrier: row.carrier || null,
       type: row.type,
+      poids: row.poids_g || null,
     })),
   });
 });
@@ -145,11 +148,11 @@ function rowsFor({ categorie, categories, ids, scope, quantites = null }) {
     // sortent sur le rouleau 210 mm : ils ne se melangent pas au thermique.
     const voulues = new Set(categories.map(String));
     if (voulues.has("LIT")) throw new Error("les LIT sortent sur le rouleau : imprime-les à part");
-    return annotesDevant(
-      getPrintableSummary({ scope })
-        .filter((row) => voulues.has(row.carrier))
-        .flatMap((row) => getPrintableColis(row.carrier, { scope }).slice(0, quantiteDe(quantites, row.carrier)))
+    // les speciaux et les poids en entier (« POIDS »), ou d'un transporteur (« POIDS:DPD »)
+    const codes = getPrintableSummary({ scope }).flatMap((row) =>
+      voulues.has(row.carrier) ? [row.carrier] : (row.detail || []).map((d) => d.code).filter((code) => voulues.has(code))
     );
+    return annotesDevant(codes.flatMap((code) => getPrintableColis(code, { scope }).slice(0, quantiteDe(quantites, code))));
   }
   if (categorie === "LIT") return getLitPrintable({ scope });
   if (categorie === "*") {
@@ -187,7 +190,8 @@ router.post("/build", routeAsync(async (req, res) => {
     purge();
     // l'adresse du PDF suffit a le telecharger : un identifiant imprevisible
     const id = crypto.randomBytes(16).toString("base64url");
-    const nom = Array.isArray(categories) && categories.length ? categories.join("-").toLowerCase() : categorie === "*" ? "toutes" : String(categorie).toLowerCase();
+    const choix = Array.isArray(categories) && categories.length ? categories.join("-") : String(categorie);
+    const nom = choix === "*" ? "toutes" : choix.toLowerCase().replaceAll(":", "-");
     // rien n'est marque ici : voir l'en-tete du fichier
     jobs.set(id, { pdf: built.pdf, name: `etiquettes-${nom}.pdf`, at: Date.now(), ids: built.printedIds, marque: false });
     planifiePurge();

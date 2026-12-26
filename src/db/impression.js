@@ -11,6 +11,7 @@ const {
   PRINT_ORDER_SQL,
   CARRIER_GROUP_SQL,
   PRINT_GROUP_SQL,
+  GROUPES_A_PART,
   AUTOPRINT_SQL,
 } = require("./sql");
 const { carrierLabel } = require("../carrier");
@@ -27,31 +28,29 @@ function printableScope(scope) {
   return `${PRINTABLE_SQL} AND printed_at IS NULL`;
 }
 
-function getPrintableColis(carrier, { scope = "new" } = {}) {
-  const base = `SELECT id, sender_name, file_id, file_kind, file_name, note, price, carrier, type,
-                       ${PRINT_GROUP_SQL} AS carrier_group
-                FROM colis WHERE ${printableScope(scope)}`;
-  if (carrier === "SPECIAL") {
-    // dans l'ordre de leur numero de paire : la liasse imprimee suit l'ordre
-    // des codes-barres, 1, 2, 3... (les annotes restent devant)
-    return db
-      .prepare(
-        `${base} AND type = 'special'
-         ORDER BY note IS NULL,
-                  COALESCE((SELECT p.numero FROM paires_special p WHERE p.colis_id = colis.id
-                            ORDER BY p.id DESC LIMIT 1), 1000000),
-                  id`
-      )
-      .all();
+// `code` : une categorie (« MR », « BJ », « SPECIAL », « POIDS »...), ou les
+// speciaux et les poids d'un seul transporteur (« SPECIAL:LP », « POIDS:DPD »).
+function getPrintableColis(code, { scope = "new" } = {}) {
+  const [groupe, transporteur] = String(code).split(":");
+  let ordre = PRINT_ORDER_SQL;
+  // les speciaux dans l'ordre de leur numero de paire : la liasse imprimee suit
+  // l'ordre des codes-barres, 1, 2, 3... (les annotes restent devant)
+  if (groupe === "SPECIAL") {
+    ordre = `ORDER BY note IS NULL,
+                      COALESCE((SELECT p.numero FROM paires_special p WHERE p.colis_id = colis.id
+                                ORDER BY p.id DESC LIMIT 1), 1000000),
+                      id`;
   }
-  if (carrier === "BJ") return db.prepare(`${base} AND type = 'bj' ${PRINT_ORDER_SQL}`).all();
-  // un special ou une BJ a aussi un transporteur, mais il est deja range
-  // dans sa propre categorie : il ne doit pas sortir une deuxieme fois ici
-  const ailleurs = "type NOT IN ('bj', 'special')";
-  if (carrier === "Inconnu") {
-    return db.prepare(`${base} AND ${ailleurs} AND carrier IS NULL ${PRINT_ORDER_SQL}`).all();
-  }
-  return db.prepare(`${base} AND ${ailleurs} AND carrier = ? ${PRINT_ORDER_SQL}`).all(carrier);
+  // les poids un transporteur apres l'autre, l'ordre de la tournee
+  if (groupe === "POIDS") ordre = `ORDER BY ${CARRIER_GROUP_SQL}, note IS NULL, id`;
+  return db
+    .prepare(
+      `SELECT id, sender_name, file_id, file_kind, file_name, note, price, carrier, type, poids_g,
+              ${PRINT_GROUP_SQL} AS carrier_group
+       FROM colis WHERE ${printableScope(scope)} AND ${PRINT_GROUP_SQL} = ?
+              ${transporteur ? `AND ${CARRIER_GROUP_SQL} = ?` : ""} ${ordre}`
+    )
+    .all(...(transporteur ? [groupe, transporteur] : [groupe]));
 }
 
 // File d'impression des LIT, meme logique de scope que la file thermique.
@@ -90,8 +89,9 @@ function countAlreadyPrinted() {
 }
 
 // Repartition des etiquettes imprimables (celles dont on a encore le fichier).
+// `detail` : les speciaux et les poids par transporteur, pour choisir lesquels.
 function getPrintableSummary({ scope = "new" } = {}) {
-  return db
+  const lignes = db
     .prepare(
       `SELECT ${PRINT_GROUP_SQL} AS carrier, COUNT(*) AS count,
               SUM(note IS NOT NULL) AS noted
@@ -99,6 +99,17 @@ function getPrintableSummary({ scope = "new" } = {}) {
        GROUP BY ${PRINT_GROUP_SQL} ORDER BY noted DESC, count DESC`
     )
     .all();
+  for (const ligne of lignes.filter((l) => GROUPES_A_PART.includes(l.carrier))) {
+    ligne.detail = db
+      .prepare(
+        `SELECT ${PRINT_GROUP_SQL} || ':' || ${CARRIER_GROUP_SQL} AS code, ${CARRIER_GROUP_SQL} AS carrier,
+                COUNT(*) AS count, SUM(note IS NOT NULL) AS noted
+         FROM colis WHERE ${printableScope(scope)} AND ${PRINT_GROUP_SQL} = ?
+         GROUP BY ${CARRIER_GROUP_SQL} ORDER BY count DESC`
+      )
+      .all(ligne.carrier);
+  }
+  return lignes;
 }
 
 function isAutoPrintEnabled() {
