@@ -3,6 +3,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
+const http = require("node:http");
 const path = require("path");
 const { Linter } = require("eslint");
 const { environnementDeTest, demarreApp } = require("./aide");
@@ -51,6 +52,24 @@ test("/app.js et /styles.css : les morceaux bout a bout, dans l'ordre, sans les 
       .map((f) => path.relative(path.join(__dirname, "..", "public"), path.join(f.parentPath, f.name)).split(path.sep).join("/"));
     assert.deepEqual(presents.sort(), inscrits.sort());
   }
+});
+
+test("un navigateur recoit la feuille de style en brotli, plus legere qu'en gzip", async () => {
+  // (fetch decompresse tout seul : le poids recu se lit avec http)
+  const recu = (encodages) =>
+    new Promise((resolve, reject) => {
+      http
+        .get(`${app.base}/styles.css`, { headers: { "Accept-Encoding": encodages } }, (r) => {
+          let octets = 0;
+          r.on("data", (d) => (octets += d.length)).on("end", () => resolve({ encodage: r.headers["content-encoding"], octets }));
+        })
+        .on("error", reject);
+    });
+  const navigateur = await recu("gzip, deflate, br, zstd");
+  const gzip = await recu("gzip");
+  assert.equal(navigateur.encodage, "br");
+  assert.equal(gzip.encodage, "gzip");
+  assert.ok(navigateur.octets < gzip.octets, `${navigateur.octets} octets en brotli, ${gzip.octets} en gzip`);
 });
 
 test("la ponctuation ne part jamais seule a la ligne : espace insecable devant « : ? ! € » et apres « « »", async () => {

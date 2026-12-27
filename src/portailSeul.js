@@ -1,10 +1,9 @@
 const path = require("path");
 const express = require("express");
-const compression = require("compression");
 const { FORME_JETON, PUBLIC, pageHtml, ENTETES, ENTETES_PAGE, limiteur } = require("./portailCommun");
 const { servirPaquets } = require("./assemblage");
 const { entetesSecurite } = require("./securite");
-const { gestionErreurs } = require("./http");
+const { compresse, gestionErreurs } = require("./http");
 
 // Le portail des expediteurs, sur son propre domaine : un service Railway a
 // part (DROP_ROLE=portail), pour que l'adresse du dashboard n'apparaisse
@@ -27,7 +26,7 @@ const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(entetesSecurite);
-app.use(compression());
+app.use(compresse);
 
 // revalides a chaque chargement (304 s'ils n'ont pas change) : la page les
 // appelle de toute facon par leur empreinte

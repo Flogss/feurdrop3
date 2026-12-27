@@ -1,6 +1,5 @@
 const path = require("path");
 const express = require("express");
-const compression = require("compression");
 
 // L'application Express du dashboard, sans rien demarrer : ni ecoute du port,
 // ni bot, ni lecture du .env. server.js la lance ; les tests la montent sur un
@@ -35,7 +34,7 @@ function creeApp() {
   const bordereauxRouter = require("./routes/bordereaux");
   const auth = require("./auth");
   const { DOMAINE_PORTAIL } = require("./portail");
-  const { gestionErreurs } = require("./http");
+  const { compresse, gestionErreurs } = require("./http");
   const { entetesSecurite, entetesFichier, CSP_DASHBOARD } = require("./securite");
   const { servirPaquets } = require("./assemblage");
   const PUBLIC = path.join(__dirname, "..", "public");
@@ -51,7 +50,7 @@ function creeApp() {
   // Le site pese ~175 Ko de JS/CSS/HTML et les reponses de l'API sont du JSON
   // tres repetitif : compresses, c'est environ quatre fois moins a telecharger,
   // ce qui se sent surtout en 4G.
-  app.use(compression());
+  app.use(compresse);
   // Taille des corps JSON, route par route. Le depot d'une liste de numeros
   // de suivi a la sienne (10 000 numeros font ~140 Ko, un gros export bien
   // plus) ; tout le reste du dashboard envoie quelques octets et garde la

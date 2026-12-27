@@ -1,4 +1,11 @@
 // Outils HTTP communs aux routes du dashboard.
+const zlib = require("node:zlib");
+const compression = require("compression");
+
+// La compression des reponses, pour le site et pour le portail. Le reglage
+// d'origine de la bibliotheque (brotli 4) rendait nos fichiers plus lourds
+// qu'en gzip ; 6 les allege d'un dixieme pour une milliseconde de plus.
+const compresse = compression({ brotli: { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } } });
 
 // Express 4 ne rattrape pas les promesses rejetees : une erreur dans un
 // gestionnaire async devenait un rejet non gere, et Node arretait tout le
@@ -44,4 +51,4 @@ function gestionErreurs(err, req, res, next) {
   res.status(status).json({ error: message });
 }
 
-module.exports = { routeAsync, echec, gestionErreurs };
+module.exports = { compresse, routeAsync, echec, gestionErreurs };
