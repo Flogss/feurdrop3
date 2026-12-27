@@ -774,8 +774,9 @@ body.locker-ouvert { overflow: hidden; }
 .suivi-row-dates { display: flex; flex-wrap: wrap; margin-left: -14px; clip-path: inset(0 0 0 14px); }
 .suivi-row-dates > span { position: relative; margin-left: 14px; white-space: nowrap; }
 .suivi-row-dates > span::before { content: "·"; position: absolute; left: -9px; }
+.suivi-row-dates > span::first-letter { text-transform: uppercase; }
 .suivi-row-num { font: 600 14px var(--font-mono); letter-spacing: 0.01em; }
-#suivi-more { margin-top: 12px; }
+#suivi-more, #suivi-labels-plus { margin-top: 12px; }
 
 
 /* listes par expediteur repliees (reglages) : recherche au-dessus, « voir les

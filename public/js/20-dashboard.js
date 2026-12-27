@@ -1200,7 +1200,7 @@ async function loadDernierEvenement() {
     const min = Math.round((Date.now() - d.getTime()) / 60000);
     const quand =
       min < 1 ? "à l'instant" : min < 60 ? `il y a ${min} min` : jourCle(d) === jourCle(new Date()) ? d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : libelleJour(d);
-    sous.textContent = `${e.texte} · ${quand}`;
+    sous.textContent = `${e.texte}\u00a0· ${quand}`;
   } catch {
     /* le bouton garde son texte */
   }

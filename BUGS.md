@@ -175,6 +175,7 @@ Facturation de la période (API Railway, 27/09 → 22/10) : feurdrop3 8 378 GB-m
 | R21 | Moyenne | Site | Contrôle des dépôts | Téléphone : numéro de suivi coupé en cinq morceaux ; toutes les lignes bleues au lieu de la couleur de leur statut ; textes coupés malgré la place libre | corrigé |
 | R22 | Moyenne | Site | Coupure réseau | « En direct » affiché sur les Dépôts serveur injoignable ; Historique vide sans un mot ; Imprimé, locker et bordereaux restaient en panne au retour du réseau ; « Afficher plus » effaçait la liste des bordereaux | corrigé (essayé, réseau coupé puis rendu) |
 | R23 | Mineure | Site, clavier | Itinéraire | Entrée sur la croix « Éviter » ouvrait l'arrêt au lieu de l'éviter | corrigé |
+| R24 | Mineure | Site | Suivi, Réglages | Anneau « Répartition » découpé en 70 parts de 1 % et page de 7 200 px de haut ; colonnes des Réglages déséquilibrées | corrigé (9 parts + « Autres », 12 libellés puis un bouton) |
 
 Vérifications : tous les écrans à 10 largeurs (320 à 1920 px) dans le moteur de Safari, plus de 500 clics automatiques sans erreur JavaScript, base vide et noms très longs, vraies étiquettes PDF fabriquées pour l'essai, réseau coupé, clavier. Pas d'iPhone réel.
 

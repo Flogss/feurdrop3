@@ -3,7 +3,7 @@
 // ici : ce qui s'affiche est ce que le bot a releve, tel quel.
 
 // cible : ce que la page de detail montre, un statut ou un libelle
-const suiviState = { labels: [], recheck: {}, cible: null, rows: [], total: 0, timer: null, charge: false, relance: null, demande: 0 };
+const suiviState = { labels: [], tousLibelles: false, recheck: {}, cible: null, rows: [], total: 0, timer: null, charge: false, relance: null, demande: 0 };
 
 const MILESTONE_FR = {
   delivered: "Livré",
@@ -178,9 +178,17 @@ function toucheOuvre(e) {
   return true;
 }
 
+// les douze derniers suffisent d'habitude ; les autres sur demande (la page
+// faisait huit ecrans de haut avec soixante-dix libelles)
+const LIBELLES_VISIBLES = 12;
+
 function renderSuiviLabels(labels) {
   suiviState.labels = labels;
   $("suivi-labels-count").textContent = pluriel(labels.length, "libellé", "libellés");
+  const caches = suiviState.tousLibelles ? 0 : labels.length - LIBELLES_VISIBLES;
+  const plus = $("suivi-labels-plus");
+  plus.hidden = caches < 2;
+  plus.textContent = `Afficher les ${entier(caches)} autres libellés`;
 
   const box = $("suivi-labels");
   if (labels.length === 0) {
@@ -188,7 +196,7 @@ function renderSuiviLabels(labels) {
     return;
   }
 
-  rendListe(box, labels, {
+  rendListe(box, plus.hidden ? labels : labels.slice(0, LIBELLES_VISIBLES), {
     cle: (l) => l.label ?? "",
     videHtml: "",
     html: (l) => {
@@ -213,6 +221,13 @@ function ouvreLibelle(e) {
 }
 $("suivi-labels").addEventListener("click", ouvreLibelle);
 $("suivi-labels").addEventListener("keydown", ouvreLibelle);
+$("suivi-labels-plus").addEventListener("click", () => {
+  suiviState.tousLibelles = true;
+  renderSuiviLabels(suiviState.labels);
+  // le bouton vient de disparaitre : au clavier, on repart du premier libelle ajoute
+  $("suivi-labels").children[LIBELLES_VISIBLES]?.focus({ preventScroll: true });
+  haptique();
+});
 
 function ouvreDetail(cible) {
   suiviState.cible = cible;
@@ -590,11 +605,20 @@ $("suivi-cancel").addEventListener("click", (e) =>
 
 // --- Anneau des actualisations ----------------------------------------------------
 
-function renderSuiviDonut(labels) {
+// Neuf parts au plus, le reste regroupe : au-dela l'anneau ne se lit plus (la
+// liste complete est juste au-dessus).
+function partsAnneau(labels, max = 9) {
   const items = (labels || [])
     .filter((l) => l.count > 0)
     .sort((a, b) => b.count - a.count)
     .map((l) => ({ name: l.label || "(sans libellé)", value: l.count }));
+  const reste = items.length > max + 1 ? items.splice(max) : [];
+  if (reste.length) items.push({ name: `Autres · ${reste.length} libellés`, value: reste.reduce((t, it) => t + it.value, 0), autres: true });
+  return items;
+}
+
+function renderSuiviDonut(labels) {
+  const items = partsAnneau(labels);
   const wrap = $("suivi-donut");
   const anime = !wrap._vu;
   wrap._vu = true;
