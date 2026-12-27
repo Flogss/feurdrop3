@@ -245,7 +245,10 @@ function rechargeDetail() {
   $("suivi-more").hidden = true;
   $("suivi-rows").innerHTML = squelettes(4);
   $("suivi-rows")._signatures = null;
-  loadSuiviRows(true).catch(() => {
+  const chargement = loadSuiviRows(true);
+  const demande = suiviState.demande;
+  chargement.catch(() => {
+    if (demande !== suiviState.demande) return; // la liste d'un filtre plus recent reste
     $("suivi-rows").innerHTML = vide("alert", "Liste injoignable", "Change un filtre ou rouvre ce statut pour réessayer.");
   });
 }

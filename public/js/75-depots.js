@@ -824,12 +824,15 @@ function rendDetailDepot(d) {
   $("depot-suivant").hidden = !serie;
 }
 
+let detailDemande = null; // le dernier colis touche : une reponse plus lente ne le remplace pas
 async function ouvreDetailDepot(colisId) {
+  detailDemande = colisId;
   try {
     const d = await fetchJSON(`/api/depots/${colisId}`);
+    if (detailDemande !== colisId) return;
     rendDetailDepot(d);
   } catch (err) {
-    toast(err.message || "Détail indisponible", "error");
+    if (detailDemande === colisId) toast(err.message || "Détail indisponible", "error");
     return;
   }
   ouvreFeuille($("depot-sheet"));

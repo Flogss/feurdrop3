@@ -186,6 +186,7 @@ Facturation de la période (API Railway, 27/09 → 22/10) : feurdrop3 8 378 GB-m
 | R32 | Majeure | Comparateur | Une seule étiquette choisie | Comparée avec elle-même : « Aucune différence » affiché alors que la deuxième n'était pas encore choisie ; de même après en avoir retiré une | corrigé (une place vide invite à choisir) |
 | R33 | Mineure | Site | Adresse inexistante | Page blanche « Cannot GET » | corrigé (retour au dashboard, test ajouté) |
 | R34 | Mineure | Bordereaux, connexion, 320 px | États rares | Panneau « en chargement » sans fin pour une étiquette supprimée ; avec « Réduire les animations », l'erreur de connexion restait pendant la frappe ; « Tout imprimer » rogné à 320 px | corrigé |
+| R35 | Moyenne | Site, réseau lent | Historique, Dépôts, Suivi, comparateur | Une réponse en retard remplaçait la bonne : lignes d'un autre filtre après « Plus », détail d'un autre colis, propositions d'une frappe précédente, « Liste injoignable » par-dessus une liste arrivée | corrigé (essayé avec des réponses retardées) |
 
 Vérifications : tous les écrans à 10 largeurs (320 à 1920 px) dans le moteur de Safari, plus de 500 clics automatiques sans erreur JavaScript, base vide et noms très longs, vraies étiquettes PDF fabriquées pour l'essai, réseau coupé, clavier. Pas d'iPhone réel.
 

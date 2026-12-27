@@ -655,19 +655,24 @@ $("cmp-q").addEventListener("input", (e) => {
       ul.hidden = true;
       return;
     }
+    let html;
     try {
       // un numero (codes lus) ou un expediteur / un fichier
       const [r1, r2] = await Promise.all([
         fetchJSON(`/api/bordereaux/recherche?q=${encodeURIComponent(q)}`).catch(() => ({ resultats: [] })),
-        fetchJSON(`/api/bordereaux?q=${encodeURIComponent(q)}`).catch(() => ({ bordereaux: [] })),
+        fetchJSON(`/api/bordereaux?q=${encodeURIComponent(q)}`),
       ]);
       const vus = new Set();
       const liste = [...r1.resultats, ...r2.bordereaux].filter((b) => !vus.has(b.id) && vus.add(b.id)).slice(0, 12);
-      ul.innerHTML = liste.length
+      html = liste.length
         ? liste.map((b) => `<li><button type="button" data-ajoute="${b.id}"><b>${escapeHtml(b.expediteur || "—")}</b><span>${escapeHtml(b.suivi?.numero || b.fichier || `#${b.id}`)}</span></button></li>`).join("")
         : `<li class="ed-aide">Aucune étiquette</li>`;
-      ul.hidden = false;
-    } catch {}
+    } catch (err) {
+      html = `<li class="ed-aide">${escapeHtml(err.message)}</li>`;
+    }
+    if ($("cmp-q").value.trim() !== q) return; // une frappe plus recente a sa propre reponse
+    ul.innerHTML = html;
+    ul.hidden = false;
   }, 200);
 });
 $("cmp-propositions").addEventListener("click", (e) => {

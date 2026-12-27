@@ -1181,6 +1181,7 @@ $("journal-plus").addEventListener("click", async (e) => {
   await agir(bouton, async () => {
     const filtre = journalEtat.filtre;
     const r = await fetchJSON(`/api/journal?limite=40&avant=${avant}${filtre ? `&filtre=${filtre}` : ""}`);
+    if (filtre !== journalEtat.filtre) return; // un autre filtre a ete choisi entre-temps
     journalEtat.entrees = [...journalEtat.entrees, ...r.entrees];
     journalEtat.suite = r.suite;
     rendJournal(new Set(r.entrees.map((x) => x.id)));
