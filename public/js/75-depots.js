@@ -542,7 +542,8 @@ function rendCampagne(etat) {
     return;
   }
   panneau.hidden = false;
-  const n = etat.compteurs;
+  // une campagne arretee : ce qu'elle n'a pas eu le temps de lire reste a faire
+  const n = { ...etat.compteurs, restants: etat.compteurs.restants + etat.compteurs.annules };
   const active = c.statut === "active";
   panneau.classList.toggle("is-active", active);
   $("depots-tout").disabled = active;
@@ -574,7 +575,7 @@ function rendCampagne(etat) {
       const methode = t.methode === "navigateur" ? "Mac" : DEPOTS_API.includes(t.methode) ? "API" : "à la main";
       const detail = t.restants
         ? `${entier(t.faits)} / ${entier(t.total)}`
-        : [t.faits && `${entier(t.faits)} vérifié${t.faits > 1 ? "s" : ""}`, t.bloques && `${entier(t.bloques)} bloqué${t.bloques > 1 ? "s" : ""}`, t.erreurs && `${entier(t.erreurs)} erreur${t.erreurs > 1 ? "s" : ""}`, t.aConstater && `${entier(t.aConstater)} à constater`]
+        : [t.faits && `${entier(t.faits)} vérifié${t.faits > 1 ? "s" : ""}`, t.bloques && `${entier(t.bloques)} bloqué${t.bloques > 1 ? "s" : ""}`, t.erreurs && `${entier(t.erreurs)} erreur${t.erreurs > 1 ? "s" : ""}`, t.aConstater && `${entier(t.aConstater)} à constater`, t.annules && `${entier(t.annules)} pas ${t.annules > 1 ? "vérifiés" : "vérifié"}`]
             .filter(Boolean)
             .join(" · ") || "—";
       const enCours = t.restants && active && (t.methode !== "navigateur" || macActif);
@@ -584,7 +585,7 @@ function rendCampagne(etat) {
           <span class="campagne-methode">${methode}</span>
           <span class="campagne-detail">${detail}</span>
           ${t.message ? `<span class="campagne-message" title="${escapeAttr(t.message)}">${escapeHtml(insecable(t.message))}</span>` : ""}
-          <span class="campagne-mini" style="--p:${t.total ? ((t.total - t.restants) / t.total).toFixed(3) : 1}"></span>
+          <span class="campagne-mini" style="--p:${t.total ? ((t.total - t.restants - t.annules) / t.total).toFixed(3) : 1}"></span>
         </div>`;
     })
     .join("");

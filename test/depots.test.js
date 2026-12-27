@@ -976,6 +976,18 @@ test("la table des colis n'est jamais modifiee", async () => {
   assert.ok(avant2.startsWith(avant.slice(0, -1)));
 });
 
+test("campagne arretee : les colis pas lus restent comptes, par transporteur aussi", () => {
+  drope("4278870031", { carrier: "MR" });
+  drope("4278870032", { carrier: "MR" });
+  depots.nouvelleCampagne({});
+  depots.annuleCampagne();
+  const { campagne, compteurs, parTransporteur } = depots.campagne();
+  assert.equal(campagne.statut, "annulee");
+  assert.ok(parTransporteur.find((t) => t.code === "MR").annules >= 2);
+  assert.equal(parTransporteur.reduce((s, t) => s + t.annules, 0), compteurs.annules);
+  assert.equal(compteurs.restants, 0);
+});
+
 test("les routes de la page", async () => {
   faux.suivi("6A94000000001", [ev(1, "PC1")]);
   const id = drope("6A94000000001");

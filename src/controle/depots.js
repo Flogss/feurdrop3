@@ -824,7 +824,7 @@ function campagne(id = null) {
   const compteurs = { total: items.length, verifies: 0, restants: 0, confirmes: 0, nonConfirmes: 0, aVerifier: 0, incorrects: 0, bloques: 0, erreurs: 0, aConstater: 0, annules: 0, retires: 0 };
   const parTransporteur = {};
   for (const it of items) {
-    const t = (parTransporteur[it.transporteur] ||= { code: it.transporteur, nom: infoTransporteur(it.transporteur).nom, methode: it.methode, total: 0, faits: 0, restants: 0, bloques: 0, erreurs: 0, aConstater: 0, message: null });
+    const t = (parTransporteur[it.transporteur] ||= { code: it.transporteur, nom: infoTransporteur(it.transporteur).nom, methode: it.methode, total: 0, faits: 0, restants: 0, bloques: 0, erreurs: 0, aConstater: 0, annules: 0, message: null });
     t.total += 1;
     if (it.etat === "fait") {
       compteurs.verifies += 1;
@@ -848,7 +848,10 @@ function campagne(id = null) {
     } else if (it.etat === "manuel") {
       compteurs.aConstater += 1;
       t.aConstater += 1;
-    } else if (it.etat === "annule") compteurs.annules += 1;
+    } else if (it.etat === "annule") {
+      compteurs.annules += 1;
+      t.annules += 1;
+    }
   }
   const attendMac = items.some((it) => it.methode === "navigateur" && (it.etat === "attente" || it.etat === "en_cours"));
   return {

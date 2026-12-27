@@ -553,7 +553,7 @@
 }
 .campagne-chiffres b { font: 700 20px/1.1 var(--font-display); font-variant-numeric: tabular-nums; color: rgb(var(--cat, 255 255 255)); }
 .campagne-chiffres span { font-size: 12px; color: var(--text-2); }
-.campagne-chiffres > .is-zero { opacity: 0.62; }
+.campagne-chiffres > .is-zero { opacity: 0.8; }
 .campagne-transporteurs { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 .campagne-ligne {
   position: relative;

@@ -318,7 +318,7 @@ function renderAutoPrint(state) {
   const enAttente = state.pending || 0;
   hint.hidden = !autoPrintEnabled;
   hint.textContent = autoPrintEnabled
-    ? `${pluriel(enAttente, "étiquette", "étiquettes")} en attente · les LIT restent à la main`
+    ? `${enAttente ? `${pluriel(enAttente, "étiquette", "étiquettes")} en attente` : "Les prochaines étiquettes partent toutes seules"} · les LIT restent à la main`
     : "";
   chargeAutoPrintChoix();
 }
@@ -328,6 +328,8 @@ function renderAutoPrint(state) {
 // serveur : le Mac n'imprime que ceux-la, que l'ordre vienne du site ou du
 // telephone.
 const autoPrintChoix = { etat: null, charge: 0 };
+// les cocher tous un par un, c'est « Tous » (la liste vide, cote serveur)
+const autoPrintListe = (codes) => (codes.length >= autoPrintChoix.etat.options.transporteurs.length ? [] : codes);
 
 async function chargeAutoPrintChoix(force = false) {
   if (!force && Date.now() - autoPrintChoix.charge < 60000) return;
@@ -344,7 +346,7 @@ function rendAutoPrintChoix() {
   const e = autoPrintChoix.etat;
   const box = $("autoprint-transporteurs");
   if (!e) return;
-  const choisis = new Set(e.filtres.transporteurs);
+  const choisis = new Set(autoPrintListe(e.filtres.transporteurs));
   box.hidden = false;
   box.innerHTML = `
     <span class="autoprint-choix-titre">Transporteurs imprimés${choisis.size ? "" : " · tous"}</span>
@@ -363,8 +365,8 @@ $("autoprint-transporteurs").addEventListener("click", async (ev) => {
   const e = autoPrintChoix.etat;
   if (!b || !e) return;
   const code = b.dataset.autoTr;
-  const avant = e.filtres.transporteurs;
-  const apres = code === "*" ? [] : avant.includes(code) ? avant.filter((c) => c !== code) : [...avant, code];
+  const avant = autoPrintListe(e.filtres.transporteurs);
+  const apres = autoPrintListe(code === "*" ? [] : avant.includes(code) ? avant.filter((c) => c !== code) : [...avant, code]);
   // tout de suite a l'ecran ; le serveur fait foi
   e.filtres = { ...e.filtres, transporteurs: apres };
   rendAutoPrintChoix();

@@ -110,6 +110,14 @@ a.toast-lien { color: inherit; text-decoration: none; cursor: pointer; }
 .sheet-message:empty { display: none; }
 .sheet-title:has(+ .sheet-message:empty) { margin-bottom: 22px; }
 .sheet-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* la meme feuille dans un <dialog> (pages Bordereaux) */
+dialog.sheet-layer { width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; background: none; color: inherit; }
+dialog.sheet-layer::backdrop { background: none; }
+dialog .sheet { padding-top: 24px; }
+/* avec un champ : en haut, le clavier du telephone prend le bas */
+@media (max-width: 639px) { dialog.sheet-layer:has(.sheet-champ) { align-items: flex-start; padding-top: max(12vh, env(safe-area-inset-top)); } }
+.sheet-champ { width: 100%; height: 46px; margin-bottom: 18px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line-2); background: rgb(0 0 0 / 0.25); color: var(--text); font: 550 16px/1 var(--font-sans); }
+.sheet-champ:focus { outline: none; border-color: rgb(var(--violet-300) / 0.55); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.15); }
 .sheet-layer.closing .sheet-backdrop { animation: fade-out var(--t-3) var(--ease-in) forwards; }
 .sheet-layer.closing .sheet { animation: sheet-out 260ms var(--ease-in) forwards; }
 /* Depart en tournee : les transporteurs a emporter, en puces qu'on coche.

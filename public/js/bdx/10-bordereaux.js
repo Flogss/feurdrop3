@@ -1372,8 +1372,8 @@ async function bdxClasse(valeur) {
   if (!c) return;
   let id = valeur === "" ? null : Number(valeur);
   if (valeur === "nouvelle") {
-    const nom = window.prompt("Nom de la nouvelle catégorie :");
-    if (!nom || !nom.trim()) {
+    const nom = await confirmer({ titre: "Nouvelle catégorie", message: "Cette étiquette y sera rangée tout de suite.", action: "Créer", champ: "Nom de la catégorie" });
+    if (!nom) {
       bdxRendPanneau();
       return;
     }
@@ -1452,7 +1452,8 @@ $("bdx-fenetre-categories").addEventListener("click", async (e) => {
   const suppr = e.target.closest("[data-supprime]");
   if (suppr) {
     const c = bdx.categories.find((x) => x.id === Number(suppr.dataset.supprime));
-    if (!c || !window.confirm(`Supprimer la catégorie « ${c.nom} » ? Ses ${c.etiquettes} étiquette(s) restent, simplement sans catégorie.`)) return;
+    const sort = c?.etiquettes ? `${pluriel(c.etiquettes, "étiquette reste, simplement sans catégorie", "étiquettes restent, simplement sans catégorie")}.` : "Elle ne contient aucune étiquette.";
+    if (!c || !(await confirmer({ titre: `Supprimer « ${c.nom} » ?`, message: sort, action: "Supprimer", danger: true }))) return;
     try {
       await fetchJSON(`/api/bordereaux/categories/${c.id}`, { method: "DELETE" });
       if (bdx.categorie === String(c.id)) bdx.categorie = "";

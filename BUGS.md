@@ -176,6 +176,11 @@ Facturation de la période (API Railway, 27/09 → 22/10) : feurdrop3 8 378 GB-m
 | R22 | Moyenne | Site | Coupure réseau | « En direct » affiché sur les Dépôts serveur injoignable ; Historique vide sans un mot ; Imprimé, locker et bordereaux restaient en panne au retour du réseau ; « Afficher plus » effaçait la liste des bordereaux | corrigé (essayé, réseau coupé puis rendu) |
 | R23 | Mineure | Site, clavier | Itinéraire | Entrée sur la croix « Éviter » ouvrait l'arrêt au lieu de l'éviter | corrigé |
 | R24 | Mineure | Site | Suivi, Réglages | Anneau « Répartition » découpé en 70 parts de 1 % et page de 7 200 px de haut ; colonnes des Réglages déséquilibrées | corrigé (9 parts + « Autres », 12 libellés puis un bouton) |
+| R25 | Mineure | Site | « Tout vérifier » arrêté | Barre pleine et « 0 restants » alors que rien n'avait été vérifié | corrigé (test ajouté) |
+| R26 | Mineure | Éditeur, tablette debout | Mise en page | Étiquette à 34 % entre deux panneaux presque vides ; le bandeau « Brouillon repris » recouvrait les panneaux | corrigé (93 à 110 %) |
+| R27 | Mineure | Bordereaux, éditeur | Confirmations | Fenêtres grises du navigateur pour créer ou supprimer une catégorie et repartir de l'original | corrigé (feuille du site) |
+| R28 | Majeure | Site, téléphone | En-tête | Une heure de drop prévue poussait le bouton Réglages hors de l'écran (jusqu'à 111 px dehors, depuis le 30/10) | corrigé (essayé à 12 largeurs) |
+| R29 | Mineure | Site | Impression auto | « 0 étiquette en attente » alors que des étiquettes attendaient ; les sept transporteurs cochés un par un n'allumaient pas « Tous » | corrigé |
 
 Vérifications : tous les écrans à 10 largeurs (320 à 1920 px) dans le moteur de Safari, plus de 500 clics automatiques sans erreur JavaScript, base vide et noms très longs, vraies étiquettes PDF fabriquées pour l'essai, réseau coupé, clavier. Pas d'iPhone réel.
 

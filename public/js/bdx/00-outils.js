@@ -115,6 +115,38 @@ function occupe(bouton, oui) {
   }
 }
 
+// La feuille du dashboard, a la place des fenetres grises du navigateur. <dialog>
+// s'occupe du clavier : focus garde dedans, Echap, retour ou l'on etait.
+// Renvoie true ou false ; avec `champ` (son nom), le texte saisi ou null.
+function confirmer({ titre, message = "", action = "Confirmer", danger = false, champ = "" }) {
+  const couche = document.createElement("dialog");
+  couche.className = "sheet-layer";
+  couche.setAttribute("aria-label", titre);
+  couche.innerHTML = `<div class="sheet-backdrop" data-annule></div>
+    <form class="sheet" method="dialog">
+      <h2 class="sheet-title">${escapeHtml(titre)}</h2>
+      <p class="sheet-message">${escapeHtml(message)}</p>
+      ${champ ? `<input class="sheet-champ" type="text" maxlength="40" pattern=".*\\S.*" title="Écris un nom" placeholder="${escapeAttr(champ)}" aria-label="${escapeAttr(champ)}" autocomplete="off" required autofocus />` : ""}
+      <div class="sheet-actions">
+        <button class="btn btn-secondary btn-lg" type="button" data-annule>Annuler</button>
+        <button class="btn btn-lg ${danger ? "btn-danger-solid" : "btn-primary"}" value="oui"${champ ? "" : " autofocus"}>${escapeHtml(action)}</button>
+      </div>
+    </form>`;
+  document.body.append(couche);
+  couche.showModal();
+  // les raccourcis de la page (Suppr, Echap, lettres) n'entendent rien pendant ce temps
+  couche.addEventListener("keydown", (e) => e.stopPropagation());
+  couche.addEventListener("click", (e) => e.target.closest("[data-annule]") && couche.close(""));
+  return new Promise((resolve) => {
+    couche.addEventListener("close", () => {
+      const oui = couche.returnValue === "oui";
+      resolve(champ ? (oui ? couche.querySelector("input").value.trim() : null) : oui);
+      couche.classList.add("closing");
+      setTimeout(() => couche.remove(), prefersReducedMotion ? 0 : 260);
+    });
+  });
+}
+
 // relance une animation CSS portee par une classe
 function rejoue(el, classe, duree) {
   if (!el?.isConnected) return;

@@ -14,6 +14,18 @@
   #merge-to-other-btn { font-size: 13px; }
 }
 
+/* une heure de drop prevue elargit sa pastille : « En direct » se reduit a son
+   point, puis la marque raccourcit. Sinon Reglages sortait de l'ecran. */
+@media (max-width: 559px), (min-width: 960px) and (max-width: 1099px) {
+  .topbar-end:has(.is-prevue) { gap: 6px; }
+  .topbar-end:has(.is-prevue) .live-text { display: none; }
+  .topbar-end:has(.is-prevue) .live { width: 38px; padding: 0; justify-content: center; }
+  .heure-drop.is-prevue { padding: 0 11px 0 10px; gap: 5px; }
+}
+@media (max-width: 429px) { .topbar:has(.is-prevue) .brand-ext { display: none; } }
+@media (max-width: 389px) { .heure-drop-plus { display: none; } }
+@media (max-width: 359px) { .topbar:has(.is-prevue) .brand-word { display: none; } }
+
 /* iPhone mini et SE : le montant de chaque expediteur tient en entier */
 @media (max-width: 389px) { .mini-stepper .step { width: 30px; } }
 

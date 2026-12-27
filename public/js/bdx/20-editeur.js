@@ -2423,7 +2423,7 @@ const basculePanneau = (force = null) => basculeCote("droite", force);
 
 function largeurCote(cote, px) {
   const v = borne(px, cote === "gauche" ? 200 : 260, cote === "gauche" ? 420 : 480);
-  $("ed-espace").style.setProperty(cote === "gauche" ? "--ed-gauche" : "--ed-droite", `${v}px`);
+  document.body.style.setProperty(cote === "gauche" ? "--ed-gauche" : "--ed-droite", `${v}px`);
   return v;
 }
 document.querySelectorAll("[data-poignee-cote]").forEach((p) =>
@@ -2523,7 +2523,11 @@ $("ed-bascule-gauche").addEventListener("click", () => basculeCote("gauche"));
 $("ed-ajuster").addEventListener("click", ajusteVue);
 try {
   for (const cote of ["gauche", "droite"]) {
-    if (localStorage.getItem(`editeur.cote.${cote}`) === "cache") basculeCote(cote, true);
+    const garde = localStorage.getItem(`editeur.cote.${cote}`);
+    // tablette debout, aucun choix encore fait : les calques laissent leur place a l'etiquette
+    const etroit = cote === "gauche" && !garde && window.matchMedia("(min-width: 761px) and (max-width: 1000px)").matches;
+    if (garde === "cache" || etroit) basculeCote(cote, true);
+    if (etroit) localStorage.removeItem("editeur.cote.gauche");
     const l = Number(localStorage.getItem(`editeur.largeur.${cote}`));
     if (l) largeurCote(cote, l);
   }
@@ -2692,7 +2696,7 @@ function bandeau(html, type = "info") {
 $("ed-bandeau").addEventListener("click", async (evt) => {
   if (evt.target.closest("[data-ferme-bandeau]")) bandeau(null);
   if (evt.target.closest("[data-repartir]")) {
-    if (!window.confirm("Repartir de l'étiquette d'origine ? Le brouillon (et son historique) sera effacé.")) return;
+    if (!(await confirmer({ titre: "Repartir de l'étiquette d'origine ?", message: "Tes modifications et leur historique seront effacés.", action: "Repartir de zéro", danger: true }))) return;
     await fetchJSON(`/api/bordereaux/${ed.colisId}/travail`, { method: "DELETE" }).catch(() => {});
     try {
       localStorage.removeItem(`editeur.brouillon.${ed.colisId}`);
