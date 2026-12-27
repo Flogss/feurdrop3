@@ -248,22 +248,25 @@ document.addEventListener("change", async (e) => {
   const allowedFields = ["price", "litPrice", "bjPrice", "kgPrice"];
   const field = allowedFields.includes(input.dataset.field) ? input.dataset.field : "price";
   const valeur = Number(String(input.value).replace(",", "."));
-  if (input.value === "" || !Number.isFinite(valeur) || valeur < 0) {
+  // refuse ou pas parti : le champ remontre le tarif enregistre, pas l'essai
+  const refuse = () => {
+    input.value = input.defaultValue;
     rejoue(input, "invalid", 1400);
-    return;
-  }
+  };
+  if (input.value === "" || !Number.isFinite(valeur) || valeur < 0) return refuse();
   try {
     await fetchJSON(`/api/senders/${senderId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ [field]: valeur }),
     });
+    input.defaultValue = String(valeur);
     rejoue(input, "is-saved", 1100);
     haptique();
     refreshAll().catch(() => {});
   } catch (err) {
-    rejoue(input, "invalid", 1400);
-    toast(err.message, "error");
+    refuse();
+    toast(`Tarif non enregistré : ${err.message}`, "error");
   }
 });
 

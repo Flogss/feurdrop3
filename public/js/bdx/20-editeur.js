@@ -67,6 +67,7 @@ const ed = {
   position: -1,
   codes: new Map(), // "format|valeur" -> { largeur, hauteur, chemin } | promesse
   edition: null, // id du texte en cours d'edition directe
+  travailLu: false, // le brouillon du serveur a ete lu : on peut en ecrire un autre
   sauvegarde: { minuteur: null, enCours: false, sale: false, quand: null, erreur: null, version: 0 },
   geste: null,
   rendu: null,
@@ -242,6 +243,7 @@ function etatSauvegarde(texte, classe) {
 }
 
 function planifieSauvegarde() {
+  if (!ed.travailLu) return; // ouverture ratee : ne pas ecraser un brouillon jamais lu
   ed.sauvegarde.sale = true;
   ed.sauvegarde.version += 1;
   etatSauvegarde("Modifications en cours…", "is-sale");
@@ -2728,6 +2730,7 @@ async function demarreEditeur() {
 
   // rien a montrer : dire pourquoi, et ramener aux bordereaux
   const rienAOuvrir = (message) => {
+    $("ed-exporter").disabled = true;
     $("ed-chargement").innerHTML = `<span class="is-erreur">${escapeHtml(message)}</span><a class="btn btn-secondary btn-sm" href="/bordereaux">Voir les bordereaux</a>`;
   };
   ed.colisId = Number(new URLSearchParams(location.search).get("colis"));
@@ -2763,6 +2766,7 @@ async function demarreEditeur() {
 
     // un brouillon a reprendre ? (serveur, sinon la copie de cet ordinateur)
     const { travail } = await fetchJSON(`/api/bordereaux/${ed.colisId}/travail`);
+    ed.travailLu = true;
     let local = null;
     try {
       local = JSON.parse(localStorage.getItem(`editeur.brouillon.${ed.colisId}`) || "null");

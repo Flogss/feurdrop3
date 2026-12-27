@@ -46,6 +46,7 @@ const bdx = {
   jetonRecherche: 0,
   minuteurRecherche: null,
   minuteurEtat: null,
+  notes: new Map(), // id -> la note tapee, pas encore enregistree
   glisse: null,
 };
 
@@ -754,7 +755,10 @@ function bdxRendPanneau() {
     if (a.partiel) codes += `<p class="bdx-p-note-info">Seules les ${a.pages.length} premières pages ont été lues.</p>`;
   }
   const nbCodes = a?.etat === "analyse" ? (a.lisibles || 0) + (a.illisibles || 0) : null;
-  const note = c.detail?.annotation?.texte || "";
+  // une note en cours de frappe survit a un nouveau rendu (codes lus, categorie)
+  const noteGardee = c.detail?.annotation?.texte || "";
+  const note = bdx.notes.get(c.id) ?? noteGardee;
+  const curseur = document.activeElement?.id === "bdx-annotation" ? document.activeElement.selectionStart : null;
 
   p.innerHTML = `
     <div class="bdx-p-tete">
@@ -789,9 +793,13 @@ function bdxRendPanneau() {
     <section class="bdx-p-bloc bdx-p-annotation">
       <h3 class="bdx-p-h">Note</h3>
       <textarea id="bdx-annotation" aria-label="Note" rows="2" maxlength="2000" placeholder="Ex. code abîmé, numéro relu à la main…">${escapeHtml(note)}</textarea>
-      <button class="btn btn-secondary btn-sm" id="bdx-annotation-ok" type="button" hidden><svg class="icon"><use href="#i-check"/></svg><span>Enregistrer la note</span></button>
+      <button class="btn btn-secondary btn-sm" id="bdx-annotation-ok" type="button"${note.trim() === noteGardee.trim() ? " hidden" : ""}><svg class="icon"><use href="#i-check"/></svg><span>Enregistrer la note</span></button>
     </section>
 `;
+  if (curseur !== null) {
+    $("bdx-annotation").focus({ preventScroll: true });
+    $("bdx-annotation").setSelectionRange(curseur, curseur);
+  }
   // les espaces Modifier / Comparer suivent l'etiquette ouverte
   document.querySelector('.espace[data-espace="modifier"]').href = `/bordereaux/editeur?colis=${r.id}`;
   document.querySelector('.espace[data-espace="comparer"]').href = `/bordereaux/comparer?a=${r.id}`;
@@ -1070,7 +1078,8 @@ $("bdx-panneau").addEventListener("click", async (e) => {
     await agir(ok, async () => {
       const r = await fetchJSON(`/api/bordereaux/${c.id}/annotation`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texte }) });
       if (c.detail) c.detail.annotation = r.annotation;
-      ok.hidden = true;
+      if (bdx.notes.get(c.id) === texte) bdx.notes.delete(c.id); // (retapee pendant l'envoi : elle reste a enregistrer)
+      if (bdx.courant === c) $("bdx-annotation-ok").hidden = !bdx.notes.has(c.id);
       toast(r.annotation ? "Note d'étude enregistrée" : "Note d'étude effacée");
     });
   }
@@ -1080,8 +1089,10 @@ $("bdx-panneau").addEventListener("change", (e) => {
 });
 $("bdx-panneau").addEventListener("input", (e) => {
   if (e.target.id !== "bdx-annotation") return;
-  const avant = bdx.courant?.detail?.annotation?.texte || "";
-  $("bdx-annotation-ok").hidden = e.target.value.trim() === avant.trim();
+  const c = bdx.courant;
+  if (e.target.value.trim() === (c.detail?.annotation?.texte || "").trim()) bdx.notes.delete(c.id);
+  else bdx.notes.set(c.id, e.target.value);
+  $("bdx-annotation-ok").hidden = !bdx.notes.has(c.id);
 });
 $("bdx-panneau").addEventListener("pointerover", (e) => {
   const li = e.target.closest(".bdx-code");
