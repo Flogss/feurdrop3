@@ -244,7 +244,7 @@
 
 /* les couleurs de la comparaison */
 .cmp-zone, .cmp-cle, .cmp-diff { --c: 140 136 156; }
-.is-identique { --c: 140 136 156; }
+.is-identique { --c: 160 155 176; }
 .is-deplace { --c: var(--info-rgb); }
 .is-modifie { --c: var(--warn-rgb); }
 .is-ajoute { --c: 94 222 140; }
