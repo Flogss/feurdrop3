@@ -34,7 +34,7 @@
   box-shadow: inset 0 0 0 1px rgb(var(--violet-400) / 0.35);
 }
 .depot-redrop .icon { width: 13px; height: 13px; }
-.depot-redrop.is-attente { animation: redrop-pouls 2.4s var(--ease-out, ease-out) infinite; }
+.depot-redrop.is-attente { animation: redrop-pouls 2.4s var(--ease-out, ease-out) 3; }
 @keyframes redrop-pouls {
   0%, 100% { box-shadow: inset 0 0 0 1px rgb(var(--violet-400) / 0.35), 0 0 0 0 rgb(var(--violet-400) / 0); }
   50% { box-shadow: inset 0 0 0 1px rgb(var(--violet-400) / 0.55), 0 0 14px 0 rgb(var(--violet-400) / 0.35); }
@@ -434,7 +434,8 @@
   animation: campagne-entre 620ms var(--ease-out) both;
 }
 @keyframes campagne-entre { from { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.985); filter: blur(6px); } }
-/* pendant la campagne : une lueur violette passe lentement sur la carte */
+/* la campagne commence : une lueur violette passe sur la carte (ensuite, seule
+   la barre d'avancement bouge) */
 .depots-campagne.is-active::before {
   content: "";
   position: absolute;
@@ -443,7 +444,7 @@
   pointer-events: none;
   background: linear-gradient(110deg, transparent 30%, rgb(var(--accent-rgb) / 0.09) 50%, transparent 70%);
   background-size: 250% 100%;
-  animation: campagne-lueur 2.8s linear infinite;
+  animation: campagne-lueur 2.8s linear 3 both;
 }
 @keyframes campagne-lueur { from { background-position: 150% 0; } to { background-position: -100% 0; } }
 .campagne-tete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
@@ -570,7 +571,7 @@
 .depots-mac.is-actif .depots-mac-point {
   background: rgb(var(--teal-rgb));
   box-shadow: 0 0 10px rgb(var(--teal-rgb) / 0.7);
-  animation: depot-pulse 1800ms var(--ease-out) infinite;
+  animation: depot-pulse 1800ms var(--ease-out) 3;
 }
 .depots-mac.is-actif b { color: rgb(var(--teal-rgb)); }
 @media (prefers-reduced-motion: reduce) { .depots-mac.is-actif .depots-mac-point { animation: none; } }

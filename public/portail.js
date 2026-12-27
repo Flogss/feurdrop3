@@ -158,7 +158,20 @@
         travailleur.postMessage({ type: "init", toile: hors, L: innerWidth, H: innerHeight, dpr: dpr(), nombre: innerWidth < 700 ? 30 : 56 }, [hors]);
         envoie = (m) => travailleur.postMessage(m);
         addEventListener("resize", () => envoie({ type: "taille", L: innerWidth, H: innerHeight, dpr: dpr() }));
-        document.addEventListener("visibilitychange", () => envoie({ type: "pause", pause: document.hidden }));
+        // immobile apres 10 s sans geste, comme sur le dashboard (10-interface.js)
+        let enPause = false;
+        let repos;
+        const pause = (oui) => {
+          if (oui !== enPause) envoie({ type: "pause", pause: (enPause = oui) });
+        };
+        const geste = () => {
+          pause(document.hidden);
+          clearTimeout(repos);
+          repos = setTimeout(pause, 10000, true);
+        };
+        geste();
+        document.addEventListener("visibilitychange", geste);
+        for (const nom of ["pointerdown", "pointermove", "scroll", "keydown"]) addEventListener(nom, geste, { passive: true });
       } catch (err) {
         envoie = null;
       }

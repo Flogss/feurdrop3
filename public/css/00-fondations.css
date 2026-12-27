@@ -156,6 +156,9 @@ h1, h2, h3, p { margin: 0; }
 
 /* ==========================================================================
    Fond vivant
+   Une animation sans fin oblige la carte graphique a refaire l'ecran 60 a 120
+   fois par seconde, meme page immobile : `infinite` est reserve a ce qui
+   signale un travail en cours. Un effet decoratif joue deux ou trois fois.
    ========================================================================== */
 
 .ambient {
@@ -182,7 +185,6 @@ h1, h2, h3, p { margin: 0; }
   top: -220px;
   background: radial-gradient(circle, rgb(var(--violet-600) / 0.34), rgb(var(--violet-700) / 0.08) 45%, transparent 70%);
   translate: calc(var(--mx) * 0.6) calc(var(--py) * -0.12 + var(--my) * 0.6);
-  animation: derive-1 26s ease-in-out infinite alternate;
 }
 .blob-2 {
   width: 540px;
@@ -191,7 +193,6 @@ h1, h2, h3, p { margin: 0; }
   top: 30vh;
   background: radial-gradient(circle, rgb(196 80 255 / 0.2), rgb(var(--violet-700) / 0.06) 50%, transparent 70%);
   translate: calc(var(--mx) * -0.8) calc(var(--py) * -0.22 + var(--my) * -0.5);
-  animation: derive-2 32s ease-in-out infinite alternate;
 }
 .blob-3 {
   width: 700px;
@@ -200,18 +201,14 @@ h1, h2, h3, p { margin: 0; }
   bottom: -420px;
   background: radial-gradient(circle, rgb(80 90 255 / 0.16), transparent 65%);
   translate: calc(var(--mx) * 0.4) calc(var(--py) * -0.06);
-  animation: derive-3 38s ease-in-out infinite alternate;
 }
-@keyframes derive-1 { to { transform: translate3d(140px, 90px, 0) scale(1.15); } }
-@keyframes derive-2 { to { transform: translate3d(-120px, -110px, 0) scale(0.9); } }
-@keyframes derive-3 { to { transform: translate3d(90px, -80px, 0) scale(1.1); } }
 
 .particules { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* grain tres fin : donne de la matiere aux grands aplats sombres */
 .grain {
   position: absolute;
-  inset: -50%;
+  inset: 0;
   opacity: 0.05;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -351,7 +348,7 @@ body.lancement-marque .brand-mark { opacity: 0; }
   width: 200%;
   height: 200%;
   background: var(--grad-accent);
-  animation: marque-vit 9s ease-in-out infinite;
+  animation: marque-vit 9s ease-in-out 2;
 }
 /* un reflet passe sur le logo, de temps en temps */
 .brand-mark::after {
@@ -360,7 +357,7 @@ body.lancement-marque .brand-mark { opacity: 0; }
   inset: -40%;
   background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / 0.55) 50%, transparent 60%);
   transform: translateX(-120%);
-  animation: reflet-logo 7s var(--ease-in-out) 1.6s infinite;
+  animation: reflet-logo 7s var(--ease-in-out) 1.6s 2;
 }
 .brand-mark .icon { position: relative; width: 19px; height: 19px; stroke-width: 2.3; }
 @keyframes marque-vit { 50% { transform: translate(-50%, -50%); } }
@@ -437,7 +434,7 @@ button.live:active { transform: scale(0.95); }
   inset: 0;
   border-radius: 50%;
   background: inherit;
-  animation: ping 2.4s var(--ease-out) infinite;
+  animation: ping 2.4s var(--ease-out) 3;
 }
 @keyframes ping {
   0% { transform: scale(1); opacity: 0.6; }
@@ -676,9 +673,9 @@ main { position: relative; margin-top: 8px; }
 }
 .view.is-leaving.vers-droite { animation-name: page-sort-droite; }
 .view.is-leaving.sur-place { animation-name: page-sort-place; }
-@keyframes page-sort-gauche { to { opacity: 0; transform: translate3d(-40px, 0, 0) scale(0.97); filter: blur(6px); } }
-@keyframes page-sort-droite { to { opacity: 0; transform: translate3d(40px, 0, 0) scale(0.97); filter: blur(6px); } }
-@keyframes page-sort-place { to { opacity: 0; transform: scale(0.97); filter: blur(5px); } }
+@keyframes page-sort-gauche { to { opacity: 0; transform: translate3d(-40px, 0, 0) scale(0.97); } }
+@keyframes page-sort-droite { to { opacity: 0; transform: translate3d(40px, 0, 0) scale(0.97); } }
+@keyframes page-sort-place { to { opacity: 0; transform: scale(0.97); } }
 
 .view.active.from-right { animation: page-entre-droite 480ms var(--ease-out) both; }
 .view.active.from-left { animation: page-entre-gauche 480ms var(--ease-out) both; }
@@ -687,9 +684,10 @@ main { position: relative; margin-top: 8px; }
 @keyframes page-entre-gauche { from { opacity: 0; transform: translate3d(-48px, 0, 0); } }
 @keyframes page-entre-place { from { opacity: 0; transform: scale(0.985); } }
 
-/* Cascade d'entree. "riche" a la premiere visite (flou, profondeur), "legere"
-   au retour sur une page deja vue. Les blocs hors ecran attendent qu'on les
-   fasse defiler (.a-reveler). */
+/* Cascade d'entree. "riche" a la premiere visite (profondeur), "legere" au
+   retour sur une page deja vue. Les blocs hors ecran attendent qu'on les fasse
+   defiler (.a-reveler). Pas de flou anime sur une page ou une carte : la carte
+   graphique le recalcule a chaque image, sur tout l'ecran. */
 .entree-riche .dash > *,
 .entree-riche > .page-head,
 .entree-riche > .card,
@@ -714,15 +712,12 @@ main { position: relative; margin-top: 8px; }
   animation: entre-leger 460ms var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * 35ms);
 }
-@keyframes entre-riche {
-  from { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); filter: blur(10px); }
-  60% { filter: blur(0); }
-}
+@keyframes entre-riche { from { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); } }
 @keyframes entre-leger { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
 
 /* Au lancement : chaque bloc nait quand l'onde de la meteorite l'atteint
-   (--delai-onde, calcule par entreePage) -- encore flou et surexpose par sa
-   lumiere, un peu en retrait, puis il se pose. */
+   (--delai-onde, calcule par entreePage) -- surexpose par sa lumiere, un peu
+   en retrait, puis il se pose. */
 .entree-onde .dash > *,
 .entree-onde > .page-head,
 .entree-onde > .card,
@@ -736,9 +731,9 @@ main { position: relative; margin-top: 8px; }
   animation-delay: var(--delai-onde, 0ms);
 }
 @keyframes entre-onde {
-  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.94); filter: blur(14px) brightness(1.9) saturate(1.5); }
-  35% { opacity: 1; filter: blur(4px) brightness(1.35) saturate(1.2); }
-  70% { filter: blur(0) brightness(1.06); }
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.94); filter: brightness(1.9) saturate(1.5); }
+  35% { opacity: 1; filter: brightness(1.35) saturate(1.2); }
+  70% { filter: brightness(1.06); }
   to { opacity: 1; transform: none; filter: none; }
 }
 

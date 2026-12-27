@@ -60,10 +60,23 @@ function lanceParticules(toile) {
   }
   if (!envoie) envoie = particulesSurFilPrincipal(toile, nombre);
   window.addEventListener("resize", () => envoie({ type: "taille", L: innerWidth, H: innerHeight, dpr: dpr() }));
-  // en pause quand la page est cachee ou que le locker est ouvert
-  const majPause = () => envoie({ type: "pause", pause: document.hidden || document.body.classList.contains("locker-ouvert") });
-  document.addEventListener("visibilitychange", majPause);
+  // en pause quand la page est cachee, que le locker est ouvert, ou que
+  // personne n'y touche depuis 10 s : l'ecran immobile ne coute alors plus
+  // rien (ni chaleur, ni batterie). Le moindre geste relance.
+  let dernierGeste = performance.now();
+  let enPause = false;
+  const majPause = () => {
+    const pause = document.hidden || document.body.classList.contains("locker-ouvert") || performance.now() - dernierGeste > 10000;
+    if (pause !== enPause) envoie({ type: "pause", pause: (enPause = pause) });
+  };
   new MutationObserver(majPause).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  setInterval(majPause, 2000);
+  const geste = () => {
+    dernierGeste = performance.now();
+    majPause();
+  };
+  document.addEventListener("visibilitychange", geste);
+  for (const nom of ["pointerdown", "pointermove", "scroll", "keydown"]) window.addEventListener(nom, geste, { passive: true });
   return { defilement: (y) => envoie({ type: "defilement", y }) };
 }
 
@@ -74,7 +87,7 @@ function particulesSurFilPrincipal(toile, nombre) {
   let L = 0;
   let H = 0;
   let decalage = 0;
-  let pause = false;
+  let minuterie = null;
   const dimensionne = (largeur, hauteur, dpr) => {
     L = largeur;
     H = hauteur;
@@ -87,16 +100,15 @@ function particulesSurFilPrincipal(toile, nombre) {
     x: Math.random() * L,
     y: Math.random() * H,
     r: 0.5 + Math.random() * 1.5,
-    vx: (Math.random() - 0.5) * 0.08,
-    vy: -(0.04 + Math.random() * 0.16),
+    vx: (Math.random() - 0.5) * 0.24,
+    vy: -(0.12 + Math.random() * 0.48),
     a: 0.18 + Math.random() * 0.5,
     phase: Math.random() * Math.PI * 2,
     profondeur: 0.3 + Math.random() * 0.7,
     blanc: Math.random() < 0.3,
   }));
-  const dessine = (t) => {
-    requestAnimationFrame(dessine);
-    if (pause) return;
+  const dessine = () => {
+    const t = performance.now();
     ctx.clearRect(0, 0, L, H);
     for (const p of points) {
       p.x += p.vx;
@@ -122,11 +134,17 @@ function particulesSurFilPrincipal(toile, nombre) {
     }
     ctx.globalAlpha = 1;
   };
-  requestAnimationFrame(dessine);
+  const anime = (oui) => {
+    clearInterval(minuterie);
+    minuterie = oui ? setInterval(dessine, 50) : null;
+  };
+  anime(true);
   return (message) => {
-    if (message.type === "taille") dimensionne(message.L, message.H, message.dpr);
-    else if (message.type === "defilement") decalage = message.y * 0.06;
-    else if (message.type === "pause") pause = message.pause;
+    if (message.type === "taille") {
+      dimensionne(message.L, message.H, message.dpr);
+      dessine();
+    } else if (message.type === "defilement") decalage = message.y * 0.06;
+    else if (message.type === "pause") anime(!message.pause);
   };
 }
 

@@ -169,7 +169,7 @@
   transform: translateX(-130%);
   pointer-events: none;
 }
-.btn-primary.btn-lg::before { animation: reflet-bouton 5.5s var(--ease-in-out) 2.2s infinite; }
+.btn-primary.btn-lg::before { animation: reflet-bouton 5.5s var(--ease-in-out) 2.2s 2; }
 @keyframes reflet-bouton { 0%, 72% { transform: translateX(-130%); } 92%, 100% { transform: translateX(130%); } }
 
 .btn-secondary { background: rgb(255 255 255 / 0.05); border-color: var(--line-2); }
@@ -477,7 +477,7 @@ input[type="number"].field::-webkit-outer-spin-button { -webkit-appearance: none
   background: rgb(255 255 255 / 0.04);
   border: 1px solid var(--line);
   color: var(--text-3);
-  animation: flotte 4s ease-in-out infinite;
+  animation: flotte 4s ease-in-out 3;
 }
 @keyframes flotte { 50% { transform: translateY(-4px); } }
 .empty-title { font-size: 15px; font-weight: 600; }

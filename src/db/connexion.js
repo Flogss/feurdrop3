@@ -95,7 +95,12 @@ function ouvreBase({ chemin: force } = {}) {
 
   const base = new DatabaseSync(chemin);
   try {
-    base.exec("PRAGMA journal_mode = WAL;");
+    // NORMAL : une ecriture n'attend plus le disque reseau de Railway (1 a 3 s
+    // certains soirs, tout le site fige). En WAL la base reste saine ; seul un
+    // arret brutal de la machine peut perdre les dernieres ecritures.
+    // shortcut: le rangement du journal (toutes les 1000 pages ecrites) attend
+    // encore le disque ; le sortir du fil principal si des blocages reviennent.
+    base.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
     // jour_paris(...) : le jour francais d'une date UTC de la base (dates.js)
     enregistreFonctionsSql(base);
     sauvegardeAvantMigration(base, chemin);

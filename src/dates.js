@@ -32,12 +32,22 @@ function enMillisecondes(valeur) {
   return Date.parse(texte);
 }
 
+// Le jour ne change jamais au milieu d'une heure UTC : une conversion (lente)
+// par heure suffit. Les graphiques des Stats en refaisaient 25 000 chacun.
+const joursParHeure = new Map();
+
 /** Le jour a Paris ("2026-10-10") d'un instant ; null si illisible. */
 function jourParis(valeur) {
   const ms = enMillisecondes(valeur);
   if (Number.isNaN(ms)) return null;
-  const parties = Object.fromEntries(formatJour.formatToParts(ms).map((p) => [p.type, p.value]));
-  return `${parties.year}-${parties.month}-${parties.day}`;
+  const heure = Math.floor(ms / 3600000);
+  let jour = joursParHeure.get(heure);
+  if (!jour) {
+    const parties = Object.fromEntries(formatJour.formatToParts(ms).map((p) => [p.type, p.value]));
+    jour = `${parties.year}-${parties.month}-${parties.day}`;
+    joursParHeure.set(heure, jour);
+  }
+  return jour;
 }
 
 function aujourdhuiParis() {

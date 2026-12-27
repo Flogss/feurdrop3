@@ -47,6 +47,16 @@ function smoothPath(points, plancher = Infinity) {
   return d;
 }
 
+// La lueur d'un trace : quatre traits de plus en plus larges et transparents,
+// a poser dessous. Surtout pas de flou (filtre SVG) : Safari le refait au
+// processeur a chaque image, sur tout le graphique (5000 px de large), et
+// chaque changement d'onglet saccadait (100 ms par image).
+function lueur(forme, { largeur = 0, force = 1 } = {}) {
+  return [[20, 0.03], [14, 0.05], [9, 0.08], [5, 0.1]]
+    .map(([l, o]) => `<${forme} fill="none" stroke-width="${largeur + l}" stroke-opacity="${o * force}"/>`)
+    .join("");
+}
+
 let curveChartUid = 0;
 const CHART_SPACING = 72; // distance en px entre deux points (echelle 1:1, pas de zoom SVG)
 const CHART_PAD = 36;
@@ -81,6 +91,7 @@ function scrollChartSVG(items, { highlightBest = false, animate = false, spacing
 
   const points = items.map((it, i) => ({ x: CHART_PAD + i * spacing, y: baseY - (it.value / max) * plotH * 0.9 }));
   const cache = animate ? " cache" : "";
+  const trace = `path d="${smoothPath(points, baseY)}" stroke="url(#ligne${uid})" stroke-linecap="round" stroke-linejoin="round"`;
 
   const circles = items
     .map((it, i) => {
@@ -125,16 +136,13 @@ function scrollChartSVG(items, { highlightBest = false, animate = false, spacing
           <stop offset="0" stop-color="#ded0ff" stop-opacity="0.9"/>
           <stop offset="1" stop-color="#9162ff" stop-opacity="0"/>
         </radialGradient>
-        <filter id="lueur${uid}" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="${H + 80}">
-          <feGaussianBlur stdDeviation="4" result="flou"/>
-          <feMerge><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge>
-        </filter>
         <clipPath id="clip${uid}"><rect data-clip x="0" y="-20" width="${animate ? 0 : W}" height="${H + 40}"/></clipPath>
       </defs>
       ${chartGrid(W, padTop, plotH)}
       <g clip-path="url(#clip${uid})">
         <path data-area d="${areaPathFrom(points, baseY)}" fill="url(#aire${uid})"/>
-        <path class="chart-line" data-line d="${smoothPath(points, baseY)}" fill="none" stroke="url(#ligne${uid})" filter="url(#lueur${uid})"/>
+        ${lueur(trace)}
+        <${trace} class="chart-line" data-line fill="none"/>
       </g>
       ${animate ? "" : `<circle class="chart-pulse" cx="${dernier.x}" cy="${dernier.y}" r="6"/>`}
       ${circles}
@@ -251,11 +259,12 @@ function scrollBarChartSVG(items, { highlightBest = false, animate = false, spac
   const rects = bars
     .map((b, i) => {
       const h0 = animate ? 0 : Math.max(b.h, 1);
-      return `<rect class="chart-bar" data-bar x="${b.x - barW / 2}" y="${baseY - h0}" width="${barW}" height="${h0}" rx="8"
-        fill="url(#${b.best ? "barre-top" : "barre"}${uid})" ${b.best ? `filter="url(#lueur-barre${uid})"` : ""}>
+      const forme = `rect x="${b.x - barW / 2}" y="${baseY - h0}" width="${barW}" height="${h0}" rx="8"`;
+      return `${b.best ? lueur(`${forme} data-lueur stroke="url(#barre-top${uid})"`, { force: 1.7 }) : ""}
+    <${forme} class="chart-bar" data-bar fill="url(#${b.best ? "barre-top" : "barre"}${uid})">
       <title>${items[i].label} : ${euro(items[i].value)} (${pluriel(items[i].count, "colis", "colis")})</title>
     </rect>
-    <rect class="chart-bar-cap" data-cap x="${b.x - barW / 2}" y="${baseY - h0 - 3}" width="${barW}" height="7" rx="3.5" filter="url(#flou-cap${uid})"/>`;
+    <rect class="chart-bar-cap" data-cap x="${b.x - barW / 2}" y="${baseY - h0 - 8}" width="${barW}" height="16" rx="8" fill="url(#cap${uid})"/>`;
     })
     .join("");
 
@@ -282,11 +291,11 @@ function scrollBarChartSVG(items, { highlightBest = false, animate = false, spac
           <stop offset="0.5" stop-color="#9162ff"/>
           <stop offset="1" stop-color="#6e40f0"/>
         </linearGradient>
-        <filter id="lueur-barre${uid}" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="${H + 80}">
-          <feGaussianBlur stdDeviation="6" result="flou"/>
-          <feMerge><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge>
-        </filter>
-        <filter id="flou-cap${uid}" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="${H + 80}"><feGaussianBlur stdDeviation="3.5"/></filter>
+        <linearGradient id="cap${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ded0ff" stop-opacity="0"/>
+          <stop offset="0.5" stop-color="#ded0ff" stop-opacity="0.8"/>
+          <stop offset="1" stop-color="#ded0ff" stop-opacity="0"/>
+        </linearGradient>
       </defs>
       ${chartGrid(W, padTop, plotH)}
       ${rects}
@@ -299,6 +308,7 @@ function runBarReveal(track, geo, { duree = 1100, ecart = 75 } = {}) {
   const { bars, baseY } = geo;
   const barEls = track.querySelectorAll("[data-bar]");
   const caps = track.querySelectorAll("[data-cap]");
+  const lueurs = track.querySelectorAll("[data-lueur]"); // celles de la meilleure barre
   const labelEls = track.querySelectorAll(".chart-value-label[data-target]");
   if (barEls.length === 0) return;
 
@@ -308,9 +318,11 @@ function runBarReveal(track, geo, { duree = 1100, ecart = 75 } = {}) {
     if (p >= 1) posee[i] = true;
     const h = Math.max(bars[i].h * e, 0);
     const y = baseY - h;
-    barEls[i].setAttribute("height", h);
-    barEls[i].setAttribute("y", y);
-    caps[i].setAttribute("y", y - 3);
+    for (const el of bars[i].best ? [barEls[i], ...lueurs] : [barEls[i]]) {
+      el.setAttribute("height", h);
+      el.setAttribute("y", y);
+    }
+    caps[i].setAttribute("y", y - 8);
     caps[i].style.opacity = String(p < 1 ? Math.sin(p * Math.PI) * 0.95 : 0);
     labelEls[i].setAttribute("y", y - 12);
   };

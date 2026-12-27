@@ -106,36 +106,38 @@ function decorate(row) {
   };
 }
 
-// Les libelles de derniere actualisation, du plus recemment vu au plus ancien.
+// Ces trois comptes ne lisent que des colonnes presentes dans les index : une
+// seule autre colonne (rank...) faisait relire la table ligne par ligne, soit
+// 3 s pendant lesquelles tout le site etait fige.
+
+// Les libelles de derniere actualisation, du plus recemment vu au plus ancien,
+// avec le statut de leur actualisation la plus recente.
 function labels() {
   if (!isReady()) return [];
   return retenu("labels", () => db
     .prepare(
-      // MAX() accompagne de colonnes nues : SQLite renvoie alors les valeurs
-      // de la ligne qui porte ce maximum, donc l'actualisation la plus
-      // recente de ce libelle.
-      `SELECT last_label AS label,
-              COUNT(*) AS count,
-              MIN(rank) AS rank,
-              MAX(COALESCE(event_ts, 0)) AS last_ts,
-              last_event_at,
-              milestone
-       FROM numeros
-       GROUP BY last_label
-       ORDER BY last_ts DESC`
+      `SELECT g.label, g.count, n.rank, g.last_ts, n.last_event_at, n.milestone
+       FROM (SELECT last_label AS label, COUNT(*) AS count, COALESCE(MAX(event_ts), 0) AS last_ts
+             FROM numeros GROUP BY last_label) g
+       JOIN numeros n ON n.tracking_number =
+         (SELECT tracking_number FROM numeros WHERE last_label IS g.label ORDER BY event_ts DESC LIMIT 1)
+       ORDER BY g.last_ts DESC`
     )
     .all()
     .map(decorate));
 }
+
+// Le rang ne depend que du statut : une seule ligne suffit a le connaitre.
+const RANG_SQL = "(SELECT rank FROM numeros WHERE milestone = g.milestone LIMIT 1) AS rank";
 
 // Repartition par categorie de statut.
 function summary() {
   if (!isReady()) return [];
   return retenu("summary", () => db
     .prepare(
-      `SELECT milestone, COUNT(*) AS count, MIN(rank) AS rank, MAX(event_ts) AS last_ts
-       FROM numeros
-       GROUP BY milestone ORDER BY rank`
+      `SELECT g.*, ${RANG_SQL}
+       FROM (SELECT milestone, COUNT(*) AS count, MAX(event_ts) AS last_ts FROM numeros GROUP BY milestone) g
+       ORDER BY rank`
     )
     .all()
     .map(decorate));
@@ -198,9 +200,10 @@ function recheckable() {
   const marks = RECHECKABLE.map(() => "?").join(",");
   return db
     .prepare(
-      `SELECT milestone, SUM(${PAS_FIGE}) AS count, COUNT(*) AS tous, MIN(rank) AS rank
-       FROM numeros WHERE milestone IN (${marks})
-       GROUP BY milestone ORDER BY rank`
+      `SELECT g.*, ${RANG_SQL}
+       FROM (SELECT milestone, SUM(${PAS_FIGE}) AS count, COUNT(*) AS tous
+             FROM numeros WHERE milestone IN (${marks}) GROUP BY milestone) g
+       ORDER BY rank`
     )
     .all(Date.now() - FIGE_MS, ...RECHECKABLE)
     .map(decorate);

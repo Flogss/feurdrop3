@@ -906,6 +906,7 @@ function donutSVG(items, { animate, total, label, format, uid }) {
   const cy = taille / 2;
   const circonference = 2 * Math.PI * rayon;
   let offset = 0;
+  let lueurs = ""; // sous toutes les parts, sans deborder sur la voisine
   const segments = items
     .map((it, i) => {
       const frac = it.value / total;
@@ -913,10 +914,11 @@ function donutSVG(items, { animate, total, label, format, uid }) {
       const gap = items.length > 1 ? 3 : 0;
       const plein = Math.max(len - gap, 0.01);
       const couleur = it.autres ? "#5b5470" : CATEGORICAL_COLORS[i % CATEGORICAL_COLORS.length];
-      const seg = `<circle class="donut-seg" data-i="${i}" data-plein="${plein}" data-debut="${offset / circonference}" data-frac="${frac}"
-        style="--seg:${couleur}" cx="${cx}" cy="${cy}" r="${rayon}" fill="none" stroke="${couleur}"
-        stroke-width="${epaisseur}" stroke-dasharray="${animate ? `0 ${circonference}` : `${plein} ${circonference}`}" stroke-dashoffset="${-offset}"
-        transform="rotate(-90 ${cx} ${cy})"><title>${escapeHtml(it.name)} : ${format(it.value)} (${Math.round(frac * 100)} %)</title></circle>`;
+      const arc = (trait) => `circle cx="${cx}" cy="${cy}" r="${rayon}" stroke="${couleur}" data-plein="${trait}"
+        stroke-dasharray="${animate ? 0 : trait} ${circonference}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"`;
+      lueurs += `<g class="donut-lueur" data-i="${i}">${lueur(arc(len), { largeur: epaisseur, force: 1.7 })}</g>`;
+      const seg = `<${arc(plein)} class="donut-seg" data-i="${i}" data-debut="${offset / circonference}" data-frac="${frac}"
+        fill="none" stroke-width="${epaisseur}"><title>${escapeHtml(it.name)} : ${format(it.value)} (${Math.round(frac * 100)} %)</title></circle>`;
       offset += len;
       return seg;
     })
@@ -929,15 +931,11 @@ function donutSVG(items, { animate, total, label, format, uid }) {
           <stop offset="0.6" stop-color="#9162ff" stop-opacity="0.12"/>
           <stop offset="1" stop-color="#9162ff" stop-opacity="0"/>
         </radialGradient>
-        <filter id="lueur-anneau${uid}" filterUnits="userSpaceOnUse" x="-60" y="-60" width="${taille + 120}" height="${taille + 120}">
-          <feGaussianBlur stdDeviation="5" result="flou"/>
-          <feMerge><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge>
-        </filter>
       </defs>
       <circle cx="${cx}" cy="${cy}" r="${rayon - epaisseur}" fill="url(#creux${uid})"/>
-      <g class="donut-anneau" filter="url(#lueur-anneau${uid})">
+      <g class="donut-anneau">
         <circle class="donut-track" cx="${cx}" cy="${cy}" r="${rayon}" fill="none" stroke-width="${epaisseur}"/>
-        ${segments}
+        ${lueurs}${segments}
       </g>
       <text x="${cx}" y="${cy + 2}" text-anchor="middle" class="donut-total-value" data-donut-total>${animate ? format(0) : format(total)}</text>
       <text x="${cx}" y="${cy + 24}" text-anchor="middle" class="donut-total-label" data-donut-label>${escapeHtml(label)}</text>
@@ -991,6 +989,7 @@ function renderDonutInto(el, items, { animate, label, format, riche = true }) {
 function balayeDonut(el, duree) {
   const { total, format } = el._donut;
   const segs = [...el.querySelectorAll(".donut-seg")];
+  const lueurs = segs.map((s) => el.querySelectorAll(`.donut-lueur[data-i="${s.dataset.i}"] circle`));
   const legendes = [...el.querySelectorAll(".donut-legend-item")];
   const anneau = el.querySelector(".donut-anneau");
   const circonference = 2 * Math.PI * DONUT.rayon;
@@ -1014,7 +1013,7 @@ function balayeDonut(el, duree) {
       const debut = Number(seg.dataset.debut);
       const frac = Number(seg.dataset.frac);
       const local = Math.max(0, Math.min(1, (p - debut) / frac));
-      seg.setAttribute("stroke-dasharray", `${Number(seg.dataset.plein) * local} ${circonference}`);
+      for (const arc of [seg, ...lueurs[i]]) arc.setAttribute("stroke-dasharray", `${Number(arc.dataset.plein) * local} ${circonference}`);
       if (local > 0 && !montrees.has(i)) {
         montrees.add(i);
         const ligne = legendes[i];
@@ -1042,7 +1041,7 @@ function focusDonut(wrap, i) {
   const nouveau = i === null || String(i) === actuel ? null : String(i);
   layout.classList.toggle("has-focus", nouveau !== null);
   layout.dataset.focus = nouveau ?? "";
-  layout.querySelectorAll(".donut-seg, .donut-legend-item").forEach((n) => n.classList.toggle("is-focus", n.dataset.i === nouveau));
+  layout.querySelectorAll(".donut-seg, .donut-lueur, .donut-legend-item").forEach((n) => n.classList.toggle("is-focus", n.dataset.i === nouveau));
   const valeur = wrap.querySelector("[data-donut-total]");
   const libelle = wrap.querySelector("[data-donut-label]");
   if (nouveau === null) {

@@ -1,13 +1,13 @@
 // Les particules du fond, dessinees hors du fil principal : sur une toile
 // transferee (OffscreenCanvas), dans un worker. Le fil principal reste libre
 // pour le toucher, le defilement et les animations de l'interface.
-// Meme dessin qu'avant : un halo et un coeur par point, qui montent
-// lentement, scintillent, et glissent un peu avec le defilement.
+// Un halo et un coeur par point, qui montent lentement, scintillent, et
+// glissent un peu avec le defilement.
 let ctx = null;
 let L = 0;
 let H = 0;
 let decalage = 0;
-let pause = false;
+let minuterie = null;
 const points = [];
 
 function dimensionne(largeur, hauteur, dpr) {
@@ -18,13 +18,15 @@ function dimensionne(largeur, hauteur, dpr) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-const planifie = typeof self.requestAnimationFrame === "function"
-  ? () => self.requestAnimationFrame(dessine)
-  : () => setTimeout(() => dessine(performance.now()), 16);
+// 20 images par seconde suffisent a des points aussi lents : a chacune, la
+// carte graphique refait tout l'ecran.
+function anime(oui) {
+  clearInterval(minuterie);
+  minuterie = oui ? setInterval(dessine, 50) : null;
+}
 
-function dessine(t) {
-  planifie();
-  if (pause || !ctx) return;
+function dessine() {
+  const t = performance.now();
   ctx.clearRect(0, 0, L, H);
   for (const p of points) {
     p.x += p.vx;
@@ -61,20 +63,21 @@ self.onmessage = ({ data }) => {
         x: Math.random() * L,
         y: Math.random() * H,
         r: 0.5 + Math.random() * 1.5,
-        vx: (Math.random() - 0.5) * 0.08,
-        vy: -(0.04 + Math.random() * 0.16),
+        vx: (Math.random() - 0.5) * 0.24,
+        vy: -(0.12 + Math.random() * 0.48),
         a: 0.18 + Math.random() * 0.5,
         phase: Math.random() * Math.PI * 2,
         profondeur: 0.3 + Math.random() * 0.7,
         blanc: Math.random() < 0.3,
       });
     }
-    planifie();
+    anime(true);
   } else if (data.type === "taille") {
-    dimensionne(data.L, data.H, data.dpr);
+    dimensionne(data.L, data.H, data.dpr); // vide la toile
+    dessine();
   } else if (data.type === "defilement") {
     decalage = data.y * 0.06;
   } else if (data.type === "pause") {
-    pause = data.pause;
+    anime(!data.pause);
   }
 };

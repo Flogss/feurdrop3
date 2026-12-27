@@ -16,7 +16,7 @@
   transition: border-color var(--t-5) var(--ease-out), box-shadow var(--t-5) var(--ease-out);
 }
 .hero > * { position: relative; z-index: 1; }
-/* l'aurore : deux nappes de lumiere violette qui tournent lentement */
+/* l'aurore : deux nappes de lumiere violette */
 .hero > .hero-aura {
   position: absolute;
   z-index: 0;
@@ -25,9 +25,7 @@
   background:
     radial-gradient(40% 35% at 75% 25%, rgb(var(--violet-500) / 0.35), transparent 70%),
     radial-gradient(35% 30% at 20% 80%, rgb(200 90 255 / 0.18), transparent 70%);
-  animation: aurore 18s linear infinite;
 }
-@keyframes aurore { to { transform: rotate(360deg); } }
 /* trame de points, balayee par un trait de lumiere */
 .hero > .hero-dots {
   position: absolute;
@@ -49,16 +47,13 @@
   left: 0;
   width: 300%;
   background: linear-gradient(115deg, transparent 40%, rgb(var(--violet-300) / 0.35) 50%, transparent 60%);
-  animation: balaye 6s var(--ease-in-out) infinite;
+  animation: balaye 6s var(--ease-in-out) 2 both;
   mix-blend-mode: screen;
 }
 @keyframes balaye { from { transform: translateX(-80%); } to { transform: translateX(13.333%); } }
 .hero.is-touring {
   border-color: rgb(var(--violet-300) / 0.45);
-  animation: respire 3.2s ease-in-out infinite;
-}
-@keyframes respire {
-  50% { box-shadow: var(--shadow-card), 0 0 0 1px rgb(var(--violet-300) / 0.25), 0 0 60px -10px rgb(var(--accent-rgb) / 0.75); }
+  box-shadow: var(--shadow-card), 0 0 0 1px rgb(var(--violet-300) / 0.25), 0 0 60px -10px rgb(var(--accent-rgb) / 0.75);
 }
 
 .hero-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }

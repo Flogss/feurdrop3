@@ -134,6 +134,11 @@
       .join("");
   }
 
+  // La lueur d'un trace : des traits larges et transparents dessous, jamais un
+  // filtre SVG, que Safari refait a chaque image (voir lueur() dans 40-graphiques.js).
+  const lueur = (forme, force = 1) =>
+    [[20, 0.03], [14, 0.05], [9, 0.08], [5, 0.1]].map(([l, o]) => `<${forme} fill="none" stroke-width="${l}" stroke-opacity="${o * force}"/>`).join("");
+
   const echappe = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
   function courbeSVG(items, { anime, ecart }) {
@@ -161,6 +166,7 @@
       })
       .join("");
     const dernier = points[points.length - 1];
+    const trace = `path d="${cheminLisse(points, baseY)}" stroke="url(#pl${uid})" stroke-linecap="round" stroke-linejoin="round"`;
     const html = `
       <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
         <defs>
@@ -174,15 +180,12 @@
             <stop offset="0" stop-color="#c4aaff" stop-opacity="0"/><stop offset="0.55" stop-color="#c4aaff" stop-opacity="0.75"/><stop offset="1" stop-color="#c4aaff" stop-opacity="0"/>
           </linearGradient>
           <radialGradient id="ph${uid}"><stop offset="0" stop-color="#ded0ff" stop-opacity="0.9"/><stop offset="1" stop-color="#9162ff" stop-opacity="0"/></radialGradient>
-          <filter id="pf${uid}" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="${H + 80}">
-            <feGaussianBlur stdDeviation="4" result="flou"/><feMerge><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
           <clipPath id="pc${uid}"><rect data-clip x="0" y="-20" width="${anime ? 0 : W}" height="${H + 40}"/></clipPath>
         </defs>
         ${grille(W, haut, plotH)}
         <g clip-path="url(#pc${uid})">
           <path d="${cheminLisse(points, baseY)} L ${dernier.x} ${baseY} L ${points[0].x} ${baseY} Z" fill="url(#pa${uid})"/>
-          <path class="chart-line" d="${cheminLisse(points, baseY)}" fill="none" stroke="url(#pl${uid})" filter="url(#pf${uid})"/>
+          ${lueur(trace)}<${trace} class="chart-line" fill="none"/>
         </g>
         ${anime ? "" : `<circle class="chart-pulse" cx="${dernier.x}" cy="${dernier.y}" r="6"/>`}
         ${ronds}
@@ -280,9 +283,10 @@
     const rects = barres
       .map((b, i) => {
         const h0 = anime ? 0 : Math.max(b.h, 1);
-        return `<rect class="chart-bar" data-bar x="${b.x - largeurBarre / 2}" y="${baseY - h0}" width="${largeurBarre}" height="${h0}" rx="8"
-          fill="url(#${b.best ? "pbt" : "pb"}${uid})" ${b.best ? `filter="url(#pbl${uid})"` : ""}><title>${echappe(items[i].titre)} : ${pluriel(items[i].value, "colis", "colis")}</title></rect>
-          <rect class="chart-bar-cap" data-cap x="${b.x - largeurBarre / 2}" y="${baseY - h0 - 3}" width="${largeurBarre}" height="7" rx="3.5" filter="url(#pbc${uid})"/>`;
+        const forme = `rect x="${b.x - largeurBarre / 2}" y="${baseY - h0}" width="${largeurBarre}" height="${h0}" rx="8"`;
+        return `${b.best ? lueur(`${forme} data-lueur stroke="url(#pbt${uid})"`, 1.7) : ""}
+          <${forme} class="chart-bar" data-bar fill="url(#${b.best ? "pbt" : "pb"}${uid})"><title>${echappe(items[i].titre)} : ${pluriel(items[i].value, "colis", "colis")}</title></rect>
+          <rect class="chart-bar-cap" data-cap x="${b.x - largeurBarre / 2}" y="${baseY - h0 - 8}" width="${largeurBarre}" height="16" rx="8" fill="url(#pbc${uid})"/>`;
       })
       .join("");
     const etiquettes = items
@@ -298,10 +302,7 @@
         <defs>
           <linearGradient id="pb${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aa84ff" stop-opacity="0.55"/><stop offset="1" stop-color="#522cc4" stop-opacity="0.18"/></linearGradient>
           <linearGradient id="pbt${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ded0ff"/><stop offset="0.5" stop-color="#9162ff"/><stop offset="1" stop-color="#6e40f0"/></linearGradient>
-          <filter id="pbl${uid}" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="${H + 80}">
-            <feGaussianBlur stdDeviation="6" result="flou"/><feMerge><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <filter id="pbc${uid}" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="${H + 80}"><feGaussianBlur stdDeviation="3.5"/></filter>
+          <linearGradient id="pbc${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ded0ff" stop-opacity="0"/><stop offset="0.5" stop-color="#ded0ff" stop-opacity="0.8"/><stop offset="1" stop-color="#ded0ff" stop-opacity="0"/></linearGradient>
         </defs>
         ${grille(W, haut, plotH)}
         ${rects}
@@ -314,6 +315,7 @@
   function revelationBarres(piste, geo, { duree = 1100, ecart = 75 } = {}) {
     const { barres, baseY } = geo;
     const rects = piste.querySelectorAll("[data-bar]");
+    const lueurs = piste.querySelectorAll("[data-lueur]"); // celles de la meilleure barre
     const caps = piste.querySelectorAll("[data-cap]");
     const etiquettes = piste.querySelectorAll(".chart-value-label[data-target]");
     if (!rects.length) return;
@@ -322,9 +324,11 @@
       if (posees[i]) return;
       if (p >= 1) posees[i] = true;
       const h = Math.max(barres[i].h * e, 0);
-      rects[i].setAttribute("height", h);
-      rects[i].setAttribute("y", baseY - h);
-      caps[i].setAttribute("y", baseY - h - 3);
+      for (const el of barres[i].best ? [rects[i], ...lueurs] : [rects[i]]) {
+        el.setAttribute("height", h);
+        el.setAttribute("y", baseY - h);
+      }
+      caps[i].setAttribute("y", baseY - h - 8);
       caps[i].style.opacity = String(p < 1 ? Math.sin(p * Math.PI) * 0.95 : 0);
       etiquettes[i].setAttribute("y", baseY - h - 12);
     };

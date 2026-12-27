@@ -313,6 +313,11 @@ test("jours de Paris : changements d'heure et minuit", () => {
   assert.equal(jourParis("2026-10-25 22:30:00"), "2026-10-25");
   assert.equal(jourParis("2026-10-25 23:30:00"), "2026-10-26");
   assert.equal(jourParis(null), null);
+  // une seule conversion par heure est gardee en memoire : elle vaut pour toute l'heure
+  const paris = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" });
+  for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 29 * 60000) {
+    assert.equal(jourParis(t), paris.format(t), new Date(t).toISOString());
+  }
   assert.equal(lundiDe("2026-10-11"), "2026-10-05"); // un dimanche
   assert.equal(lundiDe("2026-10-05"), "2026-10-05");
   assert.equal(ajouteJours("2026-03-28", 2), "2026-03-30");

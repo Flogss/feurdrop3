@@ -36,6 +36,7 @@ function ouvre() {
   cheminOuvert = c;
   base.exec(`
     PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL; -- voir db/connexion.js
     PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS fichiers (
       empreinte TEXT PRIMARY KEY,

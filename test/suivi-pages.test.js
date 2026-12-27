@@ -53,7 +53,8 @@ test("suite de numéros : les suivants, à longueur fixe, sans déborder", () =>
 test("une ancienne base est reprise : dernier statut, dépôt retrouvé, total", () => {
   assert.equal(store.totalChecked(), 4);
   assert.deepEqual(store.summary().map((m) => [m.milestone, m.count]), [["in_transit", 3]]);
-  assert.equal(store.labels().find((l) => l.label === TRANSIT).count, 2);
+  // du plus recemment vu au plus ancien ; les numeros sans libelle ni date en dernier
+  assert.deepEqual(store.labels().map((l) => [l.label, l.count, l.milestone, l.last_ts > 0]), [[TRANSIT, 2, "in_transit", true], [null, 1, "in_transit", false]]);
   const a = store.liste({ statut: "in_transit" }).rows.find((r) => r.tracking_number === "A");
   assert.equal(a.last_label, TRANSIT);
   assert.equal(a.depot_label, DEPOT);
@@ -98,8 +99,10 @@ test("une nouvelle vérification met l'état à jour, sans compter deux fois ni 
   w.addResult("j3", "A", { found: true, milestone: "delivered", lastLabel: LIVRE, lastEventAt: ilYA(0) });
   w.addResult("j3", "NOUVEAU", { found: false });
   assert.equal(store.totalChecked(), total + 1);
-  // les regroupements gardes en memoire suivent
-  assert.equal(store.summary().find((m) => m.milestone === "delivered").count, 1);
+  // les regroupements gardes en memoire suivent, dans l'ordre des statuts
+  assert.deepEqual(store.summary().map((m) => [m.milestone, m.count]), [["delivered", 1], ["out_for_delivery", 4], ["in_transit", 2]]);
+  // un libelle montre le statut de sa ligne la plus recente (B), pas d'une autre
+  assert.deepEqual(store.labels().map((l) => [l.label, l.count, l.milestone]), [[LIVRE, 1, "delivered"], [TRANSIT, 5, "in_transit"], [null, 1, "in_transit"]]);
   const [a] = store.liste({ label: LIVRE }).rows;
   assert.equal(a.tracking_number, "A");
   assert.equal(a.depot_label, DEPOT);

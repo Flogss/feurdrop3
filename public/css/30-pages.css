@@ -204,8 +204,6 @@
 .chart-track { display: inline-block; }
 .chart-track svg { display: block; height: auto; overflow: visible; }
 
-/* la lueur de la courbe est un filtre SVG qui couvre tout le graphique
-   (40-graphiques.js) : elle suit la ligne sans jamais etre coupee en carre */
 .chart-line { stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; }
 .chart-dot { fill: var(--surface); stroke: rgb(var(--violet-300)); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; }
 .chart-dot.best { fill: #fff; stroke: rgb(var(--violet-500)); stroke-width: 3.5; filter: drop-shadow(0 0 8px rgb(var(--accent-rgb))); }
@@ -217,10 +215,10 @@
 @keyframes etiquette-pop { from { opacity: 0; transform: translateY(6px); } }
 .chart-head { fill: #fff; filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px rgb(var(--violet-400))); }
 /* le dernier point respire : c'est aujourd'hui */
-.chart-pulse { fill: none; stroke: rgb(var(--violet-300)); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: point-respire 2.4s var(--ease-out) infinite; }
+.chart-pulse { fill: none; stroke: rgb(var(--violet-300)); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: point-respire 2.4s var(--ease-out) 3 both; }
 @keyframes point-respire { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(2.6); opacity: 0; } }
 
-.chart-bar-cap { fill: rgb(var(--violet-200)); opacity: 0; }
+.chart-bar-cap { opacity: 0; }
 .chart-grid-line { stroke: rgb(255 255 255 / 0.06); stroke-width: 1; stroke-dasharray: 3 5; }
 .chart-axis-label { fill: var(--text-3); font: 500 12px var(--font-sans); }
 .chart-value-label { fill: var(--text-2); font: 600 12.5px var(--font-sans); font-variant-numeric: tabular-nums; }
@@ -237,10 +235,12 @@
 .donut-track { stroke: rgb(255 255 255 / 0.04); }
 .donut-seg {
   cursor: pointer;
-  transition: stroke-width var(--t-4) var(--ease-spring), opacity var(--t-3) var(--ease-out), filter var(--t-3);
+  transition: stroke-width var(--t-4) var(--ease-spring), opacity var(--t-3) var(--ease-out);
 }
-.donut-layout.has-focus .donut-seg { opacity: 0.28; }
-.donut-layout.has-focus .donut-seg.is-focus { opacity: 1; stroke-width: 28; filter: drop-shadow(0 0 10px var(--seg)); }
+.donut-lueur { transition: opacity var(--t-3) var(--ease-out); }
+.donut-layout.has-focus :is(.donut-seg, .donut-lueur) { opacity: 0.28; }
+.donut-layout.has-focus :is(.donut-seg, .donut-lueur).is-focus { opacity: 1; }
+.donut-layout.has-focus .donut-seg.is-focus { stroke-width: 28; }
 .donut-total-value { fill: var(--text); font: 720 22px var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .donut-total-label { fill: var(--text-3); font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .donut-legend { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; }

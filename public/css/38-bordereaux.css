@@ -284,7 +284,7 @@
   display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 8px; border-radius: 24px;
   background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.22), rgb(var(--accent-rgb) / 0.06)); border: 1px solid rgb(var(--violet-300) / 0.25);
   color: rgb(var(--violet-200)); box-shadow: 0 20px 50px -20px rgb(var(--accent-rgb) / 0.9);
-  animation: bdx-flotte 4s var(--ease-in-out) infinite;
+  animation: bdx-flotte 4s var(--ease-in-out) 3;
 }
 .bdx-vide-icone .icon { width: 32px; height: 32px; }
 @keyframes bdx-flotte { 50% { transform: translate3d(0, -6px, 0); } }

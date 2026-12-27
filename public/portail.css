@@ -375,7 +375,7 @@
 
 /* une ligne ou un groupe qui arrive */
 .p-entre { animation: p-entre 520ms var(--ease-out) both; }
-@keyframes p-entre { from { opacity: 0; transform: translate3d(0, 8px, 0); filter: blur(4px); } }
+@keyframes p-entre { from { opacity: 0; transform: translate3d(0, 8px, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   .p-entre, .p-colis.vient-de-changer, .p-etape.pulse { animation: none; }
@@ -509,10 +509,7 @@ mark.proche { background: rgb(var(--warn-rgb) / 0.22) !important; box-shadow: 0 
 .p-stats.entree > :nth-child(3), .p-stats.entree > .stats-top > :nth-child(3) { animation-delay: 140ms; }
 .p-stats.entree > :nth-child(4), .p-stats.entree > .stats-top > :nth-child(4) { animation-delay: 210ms; }
 .p-stats.entree > :nth-child(5) { animation-delay: 280ms; }
-@keyframes p-stats-entre {
-  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.97); filter: blur(8px); }
-  60% { filter: blur(0); }
-}
+@keyframes p-stats-entre { from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.97); } }
 
 /* les meilleures journees */
 .p-podium { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
