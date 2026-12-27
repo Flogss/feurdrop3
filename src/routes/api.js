@@ -403,22 +403,22 @@ router.get("/colis", (req, res) => {
 
 router.post("/colis/:id/drop", (req, res) => {
   const dropped = dropColis(req.params.id);
-  if (!dropped) return res.status(404).json({ error: "Colis introuvable ou deja drope" });
+  if (!dropped) return res.status(404).json({ error: "Colis introuvable ou déjà dropé" });
   res.json({ ok: true, stocks: consumeStock(dropped) });
 });
 
 // Annule un drop : le colis repasse en attente (et sa pochette revient au stock).
 router.post("/colis/:id/undrop", (req, res) => {
   const annule = undropColis(req.params.id);
-  if (!annule) return res.status(404).json({ error: "Colis introuvable ou pas drope" });
-  if (annule.paye) return res.status(409).json({ error: "Colis deja paye : il reste drope" });
+  if (!annule) return res.status(404).json({ error: "Colis introuvable ou pas encore dropé" });
+  if (annule.paye) return res.status(409).json({ error: "Colis déjà payé : il reste dropé" });
   res.json({ ok: true, stocks: restoreStock(annule) });
 });
 
 router.post("/colis/:id/type", (req, res) => {
   const type = req.body.type === "lit" ? "lit" : "normal";
   const updated = setColisType(req.params.id, type);
-  if (!updated) return res.status(404).json({ error: "Colis introuvable ou deja drope" });
+  if (!updated) return res.status(404).json({ error: "Colis introuvable ou déjà dropé" });
   res.json(updated);
 });
 
@@ -666,7 +666,7 @@ function prixLu(valeur) {
 }
 
 router.post("/senders", (req, res) => {
-  const name = (req.body.name || "").trim();
+  const name = String(req.body.name || "").trim();
   const price = prixLu(req.body.price);
   const litPrice = req.body.litPrice === undefined ? DEFAULT_LIT_PRICE : prixLu(req.body.litPrice);
   const bjPrice = req.body.bjPrice === undefined ? price : prixLu(req.body.bjPrice);
@@ -683,7 +683,7 @@ router.post("/senders", (req, res) => {
       arrondiCentimes(kgPrice)
     );
   } catch (err) {
-    return res.status(400).json({ error: "Cet expediteur existe deja" });
+    return res.status(400).json({ error: "Cet expéditeur existe déjà" });
   }
   journalise("expediteur", `Expéditeur ${name} ajouté`, { detail: `${euro(price)} · LIT ${euro(litPrice)} · BJ ${euro(bjPrice)}` });
   res.json(vueSender(db.prepare("SELECT * FROM senders WHERE name = ?").get(name)));
@@ -699,7 +699,7 @@ router.put("/senders/:id", (req, res) => {
     patch[champ] = valeur;
   }
   const sender = updateSenderPrices(req.params.id, patch);
-  if (!sender) return res.status(404).json({ error: "Expediteur introuvable" });
+  if (!sender) return res.status(404).json({ error: "Expéditeur introuvable" });
   res.json(vueSender(sender));
 });
 

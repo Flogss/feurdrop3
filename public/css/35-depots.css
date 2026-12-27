@@ -354,13 +354,8 @@
 
 /* --- Ecrans larges : un vrai tableau ------------------------------------------------ */
 
-/* les filtres (liste active + historique) et les champs sur une ligne quand il y a la place */
-@media (min-width: 1280px) {
-  .depots-outils { flex-direction: row; align-items: center; justify-content: space-between; }
-  .depots-outils .journal-filtres { min-width: 0; }
-  .depots-champs { flex: 1; max-width: 520px; }
-}
-
+/* les champs gardent leur propre ligne sous les filtres : cote a cote, les neuf
+   filtres les ecrasaient a 50 px (illisibles) sur un ecran d'ordinateur */
 @media (min-width: 640px) {
   .depots-champs { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); }
 }

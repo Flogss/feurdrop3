@@ -40,7 +40,7 @@ router.get("/paires", (req, res) => {
 // une fois le locker ouvert.
 router.post("/paires/:id/fini", (req, res) => {
   const paire = finiCodeSeul(Number(req.params.id));
-  if (!paire) return res.status(404).json({ error: "code seul introuvable" });
+  if (!paire) return res.status(404).json({ error: "Code introuvable" });
   res.json({ ok: true });
 });
 
@@ -61,9 +61,9 @@ router.get("/code/:id", routeAsync(async (req, res) => {
   }
 
   const paire = getPaire(id);
-  if (!paire || !paire.code_file_id) return res.status(404).json({ error: "code introuvable" });
+  if (!paire || !paire.code_file_id) return res.status(404).json({ error: "Code introuvable" });
   const bot = getBot();
-  if (!bot) return res.status(503).json({ error: "bot non demarre" });
+  if (!bot) return res.status(503).json({ error: "Le bot Telegram n'est pas démarré" });
 
   try {
     const lien = await avecDelai(bot.getFileLink(paire.code_file_id), 10000, "Telegram");

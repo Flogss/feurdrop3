@@ -147,7 +147,7 @@ function rowsFor({ categorie, categories, ids, scope, quantites = null }) {
     // « Choisir » : les transporteurs coches, dans une seule liasse. Les LIT
     // sortent sur le rouleau 210 mm : ils ne se melangent pas au thermique.
     const voulues = new Set(categories.map(String));
-    if (voulues.has("LIT")) throw new Error("les LIT sortent sur le rouleau : imprime-les à part");
+    if (voulues.has("LIT")) throw new Error("Les LIT sortent sur le rouleau : imprime-les à part");
     // les speciaux et les poids en entier (« POIDS »), ou d'un transporteur (« POIDS:DPD »)
     const codes = getPrintableSummary({ scope }).flatMap((row) =>
       voulues.has(row.carrier) ? [row.carrier] : (row.detail || []).map((d) => d.code).filter((code) => voulues.has(code))
@@ -170,7 +170,7 @@ router.post("/build", routeAsync(async (req, res) => {
     return fail(res, err);
   }
   try {
-    if (rows.length === 0) return fail(res, new Error("aucune etiquette a imprimer"));
+    if (rows.length === 0) return fail(res, new Error("Aucune étiquette à imprimer"));
 
     // un lot de LIT sort sur le rouleau ; tout le reste au format thermique
     const roll = categorie === "LIT" || rows.every((row) => row.type === "lit");
@@ -182,9 +182,9 @@ router.post("/build", routeAsync(async (req, res) => {
       const detail = causes.length
         ? ` : ${causes.join(" ; ")}`
         : manquants > 0
-          ? ` : ${manquants} fichier(s) introuvable(s) sur Telegram (message supprime ou trop vieux)`
+          ? ` : ${manquants} fichier(s) introuvable(s) sur Telegram (message supprimé ou trop vieux)`
           : "";
-      return fail(res, new Error(`aucune etiquette lisible${detail}`));
+      return fail(res, new Error(`Aucune étiquette lisible${detail}`));
     }
 
     purge();
@@ -232,7 +232,7 @@ function marqueFournee(ids, par) {
 // `?marquer=0` : l'app telecharge le PDF et confirmera apres l'impression.
 router.get("/job/:id.pdf", (req, res) => {
   const job = jobs.get(req.params.id);
-  if (!job) return res.status(404).send("PDF expire : relance l'impression.");
+  if (!job) return res.status(404).send("PDF expiré : relance l'impression.");
   if (req.query.marquer !== "0" && !job.marque) {
     job.marque = true;
     marqueFournee(job.ids, "dashboard");
@@ -268,7 +268,7 @@ router.post("/job/:id/imprime", (req, res) => {
 router.patch("/colis/:id", (req, res) => {
   const id = Number(req.params.id);
   const colis = getColisById(id);
-  if (!colis) return fail(res, new Error("colis introuvable"), 404);
+  if (!colis) return fail(res, new Error("Colis introuvable"), 404);
 
   const corps = req.body || {};
   let appris = "";
@@ -277,19 +277,19 @@ router.patch("/colis/:id", (req, res) => {
     // un champ vide n'est pas "0 EUR" : Number("") vaudrait 0 sans broncher
     const brut = String(corps.price ?? "").trim().replace(",", ".");
     const prix = Number(brut);
-    if (!brut || !Number.isFinite(prix) || prix < 0) return fail(res, new Error("prix invalide"));
+    if (!brut || !Number.isFinite(prix) || prix < 0) return fail(res, new Error("Prix invalide"));
     // Meme verrou que /prix : un tarif d'expediteur modifie plus tard ne doit
     // pas ecraser un prix fixe a la main. Un prix renvoye tel quel ne verrouille
     // rien -- sinon ouvrir puis enregistrer figerait le tarif sans le vouloir.
     if (prix !== colis.price && !setColisPrice(id, prix)) {
-      return fail(res, new Error("prix : colis deja drope"));
+      return fail(res, new Error("Colis déjà dropé : son prix ne change plus"));
     }
   }
 
   if ("carrier" in corps) {
     const code = corps.carrier || null;
     if (code && !TRANSPORTEURS.some((t) => t.code === code)) {
-      return fail(res, new Error(`transporteur inconnu : ${code}`));
+      return fail(res, new Error(`Transporteur inconnu : ${code}`));
     }
     if ((colis.carrier || null) !== code) appris = corrigeTransporteur(id, code)?.appris || "";
   }
@@ -314,7 +314,7 @@ router.post("/colis/:id/drop", (req, res) => {
     // le resultat voulu -- on le dit, sans rien refaire (ni stock, ni journal)
     const colis = getColisById(id);
     if (colis?.status === "dropped") return res.json({ ok: true, id, deja: true });
-    return fail(res, new Error("colis introuvable ou deja drope"), 404);
+    return fail(res, new Error("Colis introuvable ou déjà dropé"), 404);
   }
   consumeStock(drope);
   refreshColisButtons(id);
@@ -326,7 +326,7 @@ router.post("/colis/:id/drop", (req, res) => {
 
 router.delete("/colis/:id", (req, res) => {
   const colis = getColisById(Number(req.params.id));
-  if (!colis) return fail(res, new Error("colis introuvable"), 404);
+  if (!colis) return fail(res, new Error("Colis introuvable"), 404);
 
   deleteColis(colis.id);
   // le fichier part aussi du fil Telegram, comme /del

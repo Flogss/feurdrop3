@@ -47,7 +47,7 @@ test("suivi : une liste sans numero valide ne fait pas tomber le serveur", async
     }).catch((err) => ({ status: `erreur reseau : ${err.cause?.code || err.message}` }));
     assert.equal(r.status, 400, `reponse attendue 400, recu ${r.status}\n${erreurs()}`);
     const json = await r.json();
-    assert.match(json.error, /aucun numero valide/);
+    assert.match(json.error, /Aucun numéro valide/);
   }
 
   // relance d'une categorie vide : meme chemin d'erreur

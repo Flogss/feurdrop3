@@ -103,3 +103,25 @@ test("l'etape d'un colis suit le dashboard (a imprimer, imprime, en drop, drope)
   assert.deepEqual(pendant.compte, { a_imprimer: 1, imprime: 0, en_drop: 1, drope: 1 });
   assert.ok(aImprimer.id);
 });
+
+test("le site des expediteurs (service a part) : en-tetes de securite partout, et une demande mal formee ne montre rien du serveur", async () => {
+  process.env.PORT = "0";
+  process.env.DROP_INTERNE = "http://127.0.0.1:9";
+  const { serveur } = require("../src/portailSeul");
+  await new Promise((r) => serveur.once("listening", r));
+  const adresse = `http://127.0.0.1:${serveur.address().port}`;
+  try {
+    const fichier = await fetch(`${adresse}/portail.js`);
+    assert.equal(fichier.status, 200);
+    assert.equal(fichier.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(fichier.headers.get("x-frame-options"), "DENY");
+    assert.equal((await fetch(`${adresse}/${"a".repeat(32)}`)).headers.get("referrer-policy"), "no-referrer");
+
+    const r = await fetch(`${adresse}/api/portail/${"a".repeat(32)}/redrop`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{mauvais" });
+    const texte = await r.text();
+    assert.equal(r.status, 400);
+    assert.deepEqual(JSON.parse(texte), { error: "Corps de requête JSON illisible" });
+  } finally {
+    await new Promise((r) => serveur.close(r));
+  }
+});

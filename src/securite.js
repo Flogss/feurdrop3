@@ -1,10 +1,9 @@
 // En-tetes de securite de l'interface du dashboard.
 //
-// Ils ne remplacent pas une authentification (l'API reste ouverte, c'est un
-// choix assume a part) : ils empechent qu'une donnee piegee -- un nom
-// d'expediteur venu de Telegram, par exemple -- puisse executer du script
-// dans la page, que le dashboard soit affiche dans le cadre d'un autre site,
-// ou que son adresse parte chez les sites des transporteurs.
+// Ils s'ajoutent a l'authentification (voir auth/) : ils empechent qu'une
+// donnee piegee -- un nom d'expediteur venu de Telegram, par exemple -- puisse
+// executer du script dans la page, que le dashboard soit affiche dans le cadre
+// d'un autre site, ou que son adresse parte chez les sites des transporteurs.
 
 // Tout vient du site lui-meme. Les seules souplesses :
 //   - style-src 'unsafe-inline' : les lignes de la liste posent leur teinte

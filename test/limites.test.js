@@ -40,6 +40,14 @@ test("les autres routes gardent la limite de 100 Ko", async () => {
   assert.equal(relance.status, 413);
 });
 
+test("sans session, les grands corps ne sont meme pas lus : 401, avant toute analyse", async () => {
+  // un JSON illisible : s'il etait lu avant la session, la reponse serait 400
+  for (const [methode, chemin] of [["POST", "/api/suivi/verifier"], ["PUT", "/api/bordereaux/1/travail"]]) {
+    const r = await app.appel(chemin, { methode, corps: "{pas du json", anonyme: true });
+    assert.equal(r.status, 401, `${chemin} : ${r.texte}`);
+  }
+});
+
 test("un JSON illisible repond 400 en JSON, sans arreter le serveur", async () => {
   const r = await app.appel("/api/senders", { methode: "POST", corps: "{pas du json" });
   assert.equal(r.status, 400);

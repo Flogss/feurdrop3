@@ -516,7 +516,7 @@ test("boite jaune enregistree apres son passage en point relais : le meme parcou
 // UPS et DHL : les API officielles (simulees ici), ou a la main
 // =====================================================================================
 
-test("UPS sans identifiants d'API : jamais lu automatiquement (conditions d'UPS), constat a la main", async () => {
+test("UPS sans identifiants d'API : jamais lu automatiquement (conditions d'UPS), constat a la main", async (t) => {
   const ups = drope("1Z999AA10123456784", { carrier: "UPS", heures: 30 });
   const ups2 = drope("1Z999AA10123456786", { carrier: "UPS" });
   await depots.synchronise();
@@ -576,6 +576,12 @@ test("UPS sans identifiants d'API : jamais lu automatiquement (conditions d'UPS)
   assert.match(depots.constate(ups, "livre").controle.raison, /Livré après prise en charge/);
   assert.equal((await echec(Promise.resolve().then(() => depots.constate(ups, "peut-etre")))).status, 400);
   assert.equal(fauxUPS.appels.length, 0);
+  // deux constats dans la meme milliseconde (horloge arretee) : aucun n'est
+  // refuse, et le dernier fait foi
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  depots.constate(ups, "pris");
+  assert.equal(depots.constate(ups, "pas_encore").controle.categorie, "non_confirme");
+  assert.equal(depots.constate(ups, "pris").controle.categorie, "confirme");
 });
 
 test("UPS avec l'API officielle (SIMULEE) : etiquette seule, enlevement, inconnu, relecture sans doublon", async () => {

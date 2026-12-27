@@ -100,6 +100,10 @@ Toute autre adresse sous `/api` répond aussi 401 sans session, puis 404 avec.
 - **En-têtes** : CSP stricte (aucun script en ligne), `X-Frame-Options: DENY`,
   `nosniff`, `Referrer-Policy`, `Cache-Control: no-store` sur l'API et les
   pages privées.
+- **Grandes demandes** : les corps de plusieurs centaines de Ko (liste de
+  suivi, éditeur) ne sont lus qu'après vérification de la session.
+- **Service du portail** : mêmes en-têtes, et une demande mal formée reçoit un
+  message, jamais la pile d'erreur.
 - **Journaux** : jamais le mot de passe, son empreinte, un jeton ou un cookie
   (vérifié par les tests).
 - **Sauvegardes** (`/save`) : ni les sessions, ni le secret anti-CSRF.

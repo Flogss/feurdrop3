@@ -2646,7 +2646,7 @@ $("ed-exporter").addEventListener("click", async (evt) => {
     if (!res.ok) {
       const corps = await res.json().catch(() => ({}));
       if (corps.transporteur?.page) {
-        bandeau(`${corps.error} <a href="${escapeAttr(corps.transporteur.page)}" target="_blank" rel="noopener noreferrer">Site ${escapeHtml(corps.transporteur.nom)}</a>`, "erreur");
+        bandeau(`${escapeHtml(corps.error)} <a href="${escapeAttr(corps.transporteur.page)}" target="_blank" rel="noopener noreferrer">Site ${escapeHtml(corps.transporteur.nom)}</a>`, "erreur");
       }
       throw new Error(corps.error || `Export impossible (${res.status})`);
     }

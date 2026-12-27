@@ -66,7 +66,7 @@ async function parse(text) {
 }
 
 async function startCheck({ numbers, source = "dashboard" }) {
-  if (!Array.isArray(numbers) || numbers.length === 0) throw new Error("aucun numero a verifier");
+  if (!Array.isArray(numbers) || numbers.length === 0) throw new Error("Aucun numéro à vérifier");
 
   // avant de regarder si une autre tourne : attendre ici apres coup laissait
   // deux demandes simultanees partir ensemble

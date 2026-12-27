@@ -2308,7 +2308,7 @@ function planifieRecap({ ajoutes = 0, notifier = false } = {}) {
 // chaine que /imprime, sans Telegram autour. `roll` sort la mise en page du
 // rouleau 210 mm des LIT au lieu du format thermique 4x6.
 async function buildLabelsPdf(rows, { roll = false, onStep } = {}) {
-  if (!botInstance) throw new Error("bot non demarre");
+  if (!botInstance) throw new Error("Le bot Telegram n'est pas démarré");
   const { labels, missing } = await downloadLabels(botInstance, rows, onStep);
   const assembled = roll ? await buildRoll(labels) : await mergeLabels(labels);
   const { pdf, failed } = assembled;

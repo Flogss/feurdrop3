@@ -43,7 +43,7 @@ test("la route refuse les LIT dans une selection, et une selection sans etiquett
   assert.match(r.json.error, /rouleau/);
   r = await app.appel("/api/print/build", { methode: "POST", corps: { categories: ["DHL"] } });
   assert.equal(r.status, 400);
-  assert.match(r.json.error, /aucune etiquette/);
+  assert.match(r.json.error, /Aucune étiquette/);
 });
 
 test("une quantite par transporteur : les n premieres de sa file (annotees d'abord, puis par arrivee) ; toutes par defaut", () => {

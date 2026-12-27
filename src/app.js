@@ -59,9 +59,11 @@ function creeApp() {
   // relu, c'est donc le premier analyseur qui fixe la limite -- monte apres
   // le global, celui du suivi ne servait jamais et une liste de 140 Ko
   // repartait en 413.
-  app.use("/api/suivi/verifier", express.json({ limit: LIMITE_LISTE_SUIVI }));
+  // Ces deux grands corps ne sont lus qu'APRES la session : un visiteur
+  // inconnu ne fait pas analyser 8 Mo de JSON au serveur.
+  app.use("/api/suivi/verifier", auth.exigeSession, express.json({ limit: LIMITE_LISTE_SUIVI }));
   // le document de travail de l'editeur de bordereaux (512 Ko au plus, verifie)
-  app.use("/api/bordereaux", express.json({ limit: "600kb" }));
+  app.use("/api/bordereaux", auth.exigeSession, express.json({ limit: "600kb" }));
   app.use(express.json({ limit: LIMITE_JSON }));
 
   // --- 1. ouvert a tous, ou protege par sa propre cle --------------------------

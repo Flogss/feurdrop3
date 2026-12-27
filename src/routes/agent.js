@@ -58,7 +58,7 @@ router.get(
   "/next",
   exigeJetonAgent,
   routeAsync(async (req, res) => {
-    if (!isAutoPrintEnabled()) return res.status(409).json({ error: "Impression automatique desactivee" });
+    if (!isAutoPrintEnabled()) return res.status(409).json({ error: "Impression automatique désactivée" });
 
     // la file est deja filtree (categories, transporteurs, expediteurs
     // choisis sur le telephone) et sans ce qu'une autre tache a reserve
@@ -107,7 +107,7 @@ router.post("/done", exigeJetonAgent, (req, res) => {
 router.post("/echec", exigeJetonAgent, (req, res) => {
   const job = typeof req.body?.job === "string" ? req.body.job.slice(0, 40) : "";
   const t = echecTache(job, req.body?.erreur);
-  if (!t) return res.status(404).json({ error: "Tache inconnue" });
+  if (!t) return res.status(404).json({ error: "Tâche inconnue" });
   res.json({ ok: true, etat: t.etat });
 });
 

@@ -3,6 +3,8 @@ const express = require("express");
 const compression = require("compression");
 const { FORME_JETON, PUBLIC, pageHtml, ENTETES, ENTETES_PAGE, limiteur } = require("./portailCommun");
 const { servirPaquets } = require("./assemblage");
+const { entetesSecurite } = require("./securite");
+const { gestionErreurs } = require("./http");
 
 // Le portail des expediteurs, sur son propre domaine : un service Railway a
 // part (DROP_ROLE=portail), pour que l'adresse du dashboard n'apparaisse
@@ -24,6 +26,7 @@ const app = express();
 // derriere le proxy de Railway : l'adresse du visiteur vient de ses en-tetes
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
+app.use(entetesSecurite);
 app.use(compression());
 
 // revalides a chaque chargement (304 s'ils n'ont pas change) : la page les
@@ -119,8 +122,13 @@ app.use((req, res) => {
   res.set(ENTETES_PAGE);
   res.status(404).type("html").send(pageHtml());
 });
+// en dernier : une demande mal formee recoit un message, jamais la pile
+// d'erreur (elle montrait les dossiers du serveur a n'importe qui)
+app.use(gestionErreurs);
 
 const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => {
+const serveur = app.listen(PORT, () => {
   console.log(`[portail] http://localhost:${PORT} -> colis demandes a ${DASHBOARD}`);
 });
+
+module.exports = { serveur };

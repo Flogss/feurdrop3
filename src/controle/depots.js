@@ -1051,7 +1051,12 @@ function constate(colisId, resultat, { par = null } = {}) {
   }
   const c = CONSTATS[resultat];
   if (!c) throw Object.assign(new Error("Constat inconnu"), { status: 400 });
-  const maintenant = new Date().toISOString();
+  // deux constats dans la meme milliseconde : le second passe juste apres (la
+  // cle est l'heure, et c'est le plus recent qui compte)
+  const pris = db.prepare("SELECT 1 FROM controle_evenements WHERE numero = ? AND cle = ?");
+  let ms = Date.now();
+  while (pris.get(x.suivi.numero, `manuel|${new Date(ms).toISOString()}`)) ms += 1;
+  const maintenant = new Date(ms).toISOString();
   db.prepare(
     `INSERT INTO controle_evenements (numero, cle, survenu_le, survenu_utc, code, libelle, etape, physique, incident, source, par)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'manuel', ?)`

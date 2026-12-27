@@ -65,20 +65,20 @@ router.post("/verifier", routeAsync(async (req, res) => {
     // une suite : le premier numero et combien le suivent
     if (req.body?.depart) {
       const depart = (await engine.parse(String(req.body.depart))).valid;
-      if (depart.length !== 1) return fail(res, new Error("premier numéro invalide"));
+      if (depart.length !== 1) return fail(res, new Error("Premier numéro invalide"));
       const nombre = Number(req.body.nombre);
       if (!Number.isInteger(nombre) || nombre < 1 || nombre > engine.SUIVANTS_MAX) {
-        return fail(res, new Error(`nombre de suivants : entre 1 et ${engine.SUIVANTS_MAX}`));
+        return fail(res, new Error(`Nombre de suivants : entre 1 et ${engine.SUIVANTS_MAX}`));
       }
       const numbers = engine.suivants(depart[0], nombre);
-      if (numbers.length === 0) return fail(res, new Error("aucun numéro après celui-là"));
+      if (numbers.length === 0) return fail(res, new Error("Aucun numéro après celui-là"));
       const started = await engine.startCheck({ numbers, source: req.body?.name || `${depart[0]} +${numbers.length}` });
       return res.json({ ...started, invalid: 0, duplicates: 0, lus: numbers.length });
     }
 
     const parsed = await engine.parse(req.body?.text);
     if (parsed.valid.length === 0) {
-      return fail(res, new Error("aucun numero valide dans cette liste"));
+      return fail(res, new Error("Aucun numéro valide dans cette liste"));
     }
     const started = await engine.startCheck({
       numbers: parsed.valid,
