@@ -26,6 +26,17 @@
 @media (max-width: 389px) { .heure-drop-plus { display: none; } }
 @media (max-width: 359px) { .topbar:has(.is-prevue) .brand-word { display: none; } }
 
+/* Imprime, au telephone : le nom du fichier (souvent le numero de suivi) prend
+   toute la ligne ; trois boutons a cote le coupaient presque toujours */
+@media (max-width: 479px) {
+  .imp-row:has(> .imp-row-main) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+  .imp-row-main { display: contents; }
+  .imp-row-name { grid-column: 1 / -1; }
+  .imp-row-actions { grid-area: 2 / 2; }
+  .imp-row.noted .imp-row-sub { grid-column: 1 / -1; }
+  .imp-row.noted .imp-row-actions { grid-area: 3 / 2; }
+}
+
 /* iPhone mini et SE : le montant de chaque expediteur tient en entier */
 @media (max-width: 389px) { .mini-stepper .step { width: 30px; } }
 

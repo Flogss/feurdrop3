@@ -267,6 +267,8 @@
 .donut-legend-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .donut-legend-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .donut-legend-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* les libelles de suivi commencent tous pareil : coupes, ils se ressemblent */
+#suivi-donut .donut-legend-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
 .donut-legend-value { font-size: 13px; color: var(--text-2); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .donut-legend-bar { height: 4px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.05); overflow: hidden; }
 .donut-legend-bar-fill {

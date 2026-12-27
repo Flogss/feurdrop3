@@ -256,7 +256,7 @@
 .depot-evenement-texte { font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .depot-evenement-texte:empty { display: none; }
 /* une explication (« En attente de lecture… ») se lit sur deux lignes */
-.depot-evenement .depot-sous { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
+.depot-evenement .depot-sous { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; text-wrap: pretty; }
 /* Telephone et tablette : une fiche. Le numero et le verdict ont la premiere
    rangee, tout le reste la largeur entiere (« hors délai · … » elargissait la
    colonne de droite : le numero se coupait en cinq morceaux). */

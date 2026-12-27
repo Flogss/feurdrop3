@@ -324,8 +324,8 @@ function analyseDepot({ colis, suivi = null, evenements = [], transporteur, paus
     return resultat(
       "en_attente",
       (transporteur.methode === "navigateur"
-        ? `En attente de lecture : ${transporteur.nom} se lit sur sa page officielle, par l'app Drop du Mac (dès qu'elle est ouverte et connectée).`
-        : `En attente de lecture : ${transporteur.nom} est dans la file de vérification automatique.`) + echec,
+        ? `L'app Drop du Mac lira la page officielle de ${transporteur.nom} dès qu'elle sera ouverte et connectée.`
+        : `${transporteur.nom} est dans la file de vérification automatique.`) + echec,
       { enRetard: false, erreurTechnique: Boolean(technique) }
     );
   }

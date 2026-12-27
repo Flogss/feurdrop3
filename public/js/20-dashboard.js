@@ -940,7 +940,10 @@ function donutLegend(items, { animate, total, format }) {
 
 let donutUid = 0;
 
-function renderDonutInto(el, items, { animate, label, format, riche = true }) {
+function renderDonutInto(el, items, { animate: anime, label, format, riche = true }) {
+  // animations reduites : dessine fini d'emblee (prepare pour un balayage qui
+  // ne venait jamais, il restait vide, a 0)
+  const animate = anime && !prefersReducedMotion;
   const total = items.reduce((sum, it) => sum + it.value, 0);
   if (!el) return;
   if (items.length === 0 || total <= 0) {
@@ -954,7 +957,7 @@ function renderDonutInto(el, items, { animate, label, format, riche = true }) {
     total,
     format,
   })}</div>`;
-  if (animate && !prefersReducedMotion) revealOnVisible(el.closest(".card"), () => balayeDonut(el, riche ? 1500 : 800));
+  if (animate) revealOnVisible(el.closest(".card"), () => balayeDonut(el, riche ? 1500 : 800));
 }
 
 // Les parts se tracent une fois, dans le sens des aiguilles d'une montre,
