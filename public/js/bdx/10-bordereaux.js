@@ -332,7 +332,10 @@ async function bdxOuvre(id, { page = null, codeId = null, recherche = null, resu
   try {
     detail = await fetchJSON(`/api/bordereaux/${id}`);
   } catch (err) {
-    if (jeton === bdx.jeton) bdxMessage(err.message, "erreur");
+    if (jeton !== bdx.jeton) return;
+    bdxMessage(err.message, "erreur");
+    // rien a detailler : pas de panneau qui « charge » sans fin
+    if (!bdx.courant.resume) $("bdx-panneau").hidden = true;
     return;
   }
   if (jeton !== bdx.jeton) return;

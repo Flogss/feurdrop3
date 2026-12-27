@@ -25,6 +25,8 @@
 @media (max-width: 429px) { .topbar:has(.is-prevue) .brand-ext { display: none; } }
 @media (max-width: 389px) { .heure-drop-plus { display: none; } }
 @media (max-width: 359px) { .topbar:has(.is-prevue) .brand-word { display: none; } }
+/* « Tout imprimer » et son compteur, entiers sur le plus petit ecran */
+@media (max-width: 359px) { .imp-ctas .btn { padding-inline: 12px; } }
 
 /* Imprime, au telephone : le nom du fichier (souvent le numero de suivi) prend
    toute la ligne ; trois boutons a cote le coupaient presque toujours */

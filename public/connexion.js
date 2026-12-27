@@ -61,14 +61,14 @@
 
   // chaque frappe fait respirer la lueur du champ ; corriger efface l'erreur
   champ.addEventListener("input", () => {
-    if (reduit) return;
-    boite.classList.remove("frappe");
-    void boite.offsetWidth;
-    boite.classList.add("frappe");
     if (boite.classList.contains("erreur") && Date.now() >= attenteFin) {
       boite.classList.remove("erreur");
       dit("");
     }
+    if (reduit) return;
+    boite.classList.remove("frappe");
+    void boite.offsetWidth;
+    boite.classList.add("frappe");
   });
 
   // --- la sortie : la sphere du bouton devient le coeur de la meteorite, la

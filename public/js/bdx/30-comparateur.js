@@ -317,7 +317,9 @@ function rendDifferences() {
   const cc = compte(d.codes);
   const ct = compte(d.textes);
   const changes = d.codes.filter((r) => r.statut !== "identique").length + d.textes.filter((r) => r.statut !== "identique").length;
-  $("cmp-resume").textContent = changes ? `${pluriel(changes, "différence")} · ${(cmp.part * 100).toFixed(1).replace(".", ",")} % des pixels` : "Aucune différence de code ni de texte";
+  const pixels = `${(cmp.part * 100).toFixed(1).replace(".", ",")} % des pixels`;
+  const lus = d.codes.length + d.textes.length; // deux photos : rien a comparer que les pixels
+  $("cmp-resume").textContent = changes ? `${pluriel(changes, "différence")} · ${pixels}` : lus ? "Aucune différence de code ni de texte" : `Aucun code ni texte lu · ${pixels}`;
   const ligneCode = (r, i) => `
     <li class="cmp-diff is-${r.statut}" data-diff="code${i}">
       <span class="cmp-diff-statut">${STATUTS[r.statut]}</span>
