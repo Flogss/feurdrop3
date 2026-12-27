@@ -583,9 +583,8 @@ $("suivi-add-form").addEventListener("submit", async (e) => {
 
   await agir(bouton, async () => {
     const res = await postJSON("/api/suivi/verifier", { text, name });
-    if (res.invalid > 0 || res.duplicates > 0) {
-      console.log(`[suivi] ${res.invalid} invalides, ${res.duplicates} doublons écartés`);
-    }
+    const ecartes = [res.invalid && pluriel(res.invalid, "numéro non reconnu", "numéros non reconnus"), res.duplicates && pluriel(res.duplicates, "doublon")].filter(Boolean);
+    if (ecartes.length) toast(`Laissés de côté : ${ecartes.join(", ")}`, "info");
     zone.value = "";
     resetDrop();
     if (res.queued > 0) toast(`Vérification en cours : cette liste passe en file d'attente (${res.queued}).`, "info");
@@ -603,7 +602,7 @@ function resetDrop() {
 }
 
 $("suivi-cancel").addEventListener("click", (e) =>
-  agir(e.currentTarget, () => postJSON("/api/suivi/annuler").catch(() => {}), { succes: "Vérification arrêtée" })
+  agir(e.currentTarget, () => postJSON("/api/suivi/annuler"), { succes: "Vérification arrêtée" })
 );
 
 // --- Anneau des actualisations ----------------------------------------------------

@@ -190,6 +190,7 @@ Facturation de la période (API Railway, 27/09 → 22/10) : feurdrop3 8 378 GB-m
 | R36 | Moyenne | Bordereaux | Note d'une étiquette | Le texte tapé disparaissait si on choisissait une catégorie, si la lecture des codes se terminait ou si on changeait d'étiquette avant « Enregistrer » | corrigé |
 | R37 | Majeure | Site | Tarifs des expéditeurs | Enregistrement échoué : le nouveau tarif restait affiché comme s'il était pris | corrigé (le tarif enregistré revient, le message le dit) |
 | R38 | Mineure | Éditeur | Ouverture ratée | « Exporter » restait cliquable, et une modification aurait pu remplacer un brouillon jamais lu | corrigé |
+| R39 | Moyenne | Suivi, éditeur | Échecs passés sous silence | « Vérification arrêtée » annoncé même si l'arrêt n'était pas passé ; « Repartir de l'original » semblait effacer un brouillon resté sur le serveur ; numéros écartés d'une liste signalés seulement dans la console | corrigé |
 
 Vérifications : tous les écrans à 10 largeurs (320 à 1920 px) dans le moteur de Safari, plus de 500 clics automatiques sans erreur JavaScript, base vide et noms très longs, vraies étiquettes PDF fabriquées pour l'essai, réseau coupé, clavier. Pas d'iPhone réel.
 

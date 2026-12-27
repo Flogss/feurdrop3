@@ -2699,7 +2699,11 @@ $("ed-bandeau").addEventListener("click", async (evt) => {
   if (evt.target.closest("[data-ferme-bandeau]")) bandeau(null);
   if (evt.target.closest("[data-repartir]")) {
     if (!(await confirmer({ titre: "Repartir de l'étiquette d'origine ?", message: "Tes modifications et leur historique seront effacés.", action: "Repartir de zéro", danger: true }))) return;
-    await fetchJSON(`/api/bordereaux/${ed.colisId}/travail`, { method: "DELETE" }).catch(() => {});
+    try {
+      await fetchJSON(`/api/bordereaux/${ed.colisId}/travail`, { method: "DELETE" });
+    } catch (err) {
+      return toast(`Rien n'a été effacé : ${err.message}`, "error");
+    }
     try {
       localStorage.removeItem(`editeur.brouillon.${ed.colisId}`);
       localStorage.removeItem(`editeur.historique.${ed.colisId}`);
