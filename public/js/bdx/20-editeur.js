@@ -2726,11 +2726,12 @@ async function demarreEditeur() {
   document.querySelector('[data-bascule="magnetisme"]').setAttribute("aria-pressed", String(ed.magnetisme));
   $("ed-grille").hidden = !ed.grille;
 
+  // rien a montrer : dire pourquoi, et ramener aux bordereaux
+  const rienAOuvrir = (message) => {
+    $("ed-chargement").innerHTML = `<span class="is-erreur">${escapeHtml(message)}</span><a class="btn btn-secondary btn-sm" href="/bordereaux">Voir les bordereaux</a>`;
+  };
   ed.colisId = Number(new URLSearchParams(location.search).get("colis"));
-  if (!Number.isInteger(ed.colisId) || ed.colisId <= 0) {
-    $("ed-chargement").innerHTML = "<span>Aucune étiquette choisie. Ouvre l'éditeur depuis la page Bordereaux.</span>";
-    return;
-  }
+  if (!Number.isInteger(ed.colisId) || ed.colisId <= 0) return rienAOuvrir("Aucune étiquette choisie.");
   $("ed-comparer").href = `/bordereaux/comparer?a=${ed.colisId}`;
   document.querySelector('.espace[data-espace="etude"]').href = `/bordereaux?colis=${ed.colisId}`;
   try {
@@ -2785,7 +2786,7 @@ async function demarreEditeur() {
     ed.page = 0;
     await allerPage(1);
   } catch (err) {
-    $("ed-chargement").innerHTML = `<span class="is-erreur">${escapeHtml(err.message)}</span>`;
+    rienAOuvrir(err.message);
   }
 }
 

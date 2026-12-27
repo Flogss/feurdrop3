@@ -118,6 +118,11 @@ function creeApp() {
   });
   app.use("/vendor/pdfjs/standard_fonts", express.static(path.join(PDFJS, "standard_fonts"), { cacheControl: false, setHeaders: (r) => r.set("Cache-Control", "no-cache") }));
   app.use(express.static(PUBLIC, { setHeaders: entetesFichier, cacheControl: false }));
+  // une page qui n'existe pas : le dashboard, plutot que la page brute d'Express
+  app.use((req, res) => {
+    if (req.method === "GET" && !path.extname(req.path)) return res.redirect(302, "/");
+    res.status(404).type("text/plain").send("Introuvable");
+  });
   // en dernier : une erreur imprevue devient une reponse JSON, jamais un arret
   app.use(gestionErreurs);
   return app;

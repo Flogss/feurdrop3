@@ -183,6 +183,8 @@ Facturation de la période (API Railway, 27/09 → 22/10) : feurdrop3 8 378 GB-m
 | R29 | Mineure | Site | Impression auto | « 0 étiquette en attente » alors que des étiquettes attendaient ; les sept transporteurs cochés un par un n'allumaient pas « Tous » | corrigé |
 | R30 | Majeure | Site, « Réduire les animations » | Stats, Suivi | Les deux anneaux restaient vides, à « 0,00 € » et « 0 % », légende invisible | corrigé (essayé, tous les écrans) |
 | R31 | Moyenne | Site, téléphone | Imprimé, Suivi, Dépôts | Nom de fichier (numéro de suivi) coupé sur 22 lignes sur 30 ; libellés de l'anneau tous pareils une fois coupés ; explication « en attente » coupée avant la fin | corrigé |
+| R32 | Majeure | Comparateur | Une seule étiquette choisie | Comparée avec elle-même : « Aucune différence » affiché alors que la deuxième n'était pas encore choisie ; de même après en avoir retiré une | corrigé (une place vide invite à choisir) |
+| R33 | Mineure | Site | Adresse inexistante | Page blanche « Cannot GET » | corrigé (retour au dashboard, test ajouté) |
 
 Vérifications : tous les écrans à 10 largeurs (320 à 1920 px) dans le moteur de Safari, plus de 500 clics automatiques sans erreur JavaScript, base vide et noms très longs, vraies étiquettes PDF fabriquées pour l'essai, réseau coupé, clavier. Pas d'iPhone réel.
 

@@ -271,31 +271,41 @@ function rendZones() {
 
 async function rendComparaison() {
   const A = cmp.pile[cmp.a];
-  const B = cmp.pile[cmp.b];
+  // seule, une etiquette n'est jamais comparee a elle-meme (« aucune difference »)
+  const B = cmp.pile.length > 1 ? cmp.pile[cmp.b] : null;
   const jeton = ++cmp.jeton;
   majPile();
-  if (!A || !B) {
-    $("cmp-differences").innerHTML = `<p class="ed-aide">Ajoute deux étiquettes.</p>`;
-    return;
+  for (const [cote, x] of [["a", A], ["b", B]]) {
+    $(`cmp-nom-${cote}`).textContent = x ? `${x.resume.expediteur || "—"} · ${x.resume.fichier || `#${x.id}`}` : "—";
+    $(`cmp-feuille-${cote}`).hidden = !x; // a sa place : « choisis une etiquette »
   }
-  $("cmp-nom-a").textContent = `${A.resume.expediteur || "—"} · ${A.resume.fichier || `#${A.id}`}`;
-  $("cmp-nom-b").textContent = `${B.resume.expediteur || "—"} · ${B.resume.fichier || `#${B.id}`}`;
-  const pages = Math.max(A.nbPages, B.nbPages);
+  if (!B) {
+    cmp.diff = null;
+    cmp.mode = "cote";
+    appliqueMode();
+    rendZones();
+    document.querySelectorAll(".cmp-pixels").forEach((c) => (c.width = 0));
+    $("cmp-resume").textContent = A ? "Choisis la deuxième étiquette" : "Choisis deux étiquettes";
+    $("cmp-differences").innerHTML = `<p class="ed-aide">Les différences s'affichent ici dès que deux étiquettes sont choisies.</p>`;
+    if (!A) return;
+  }
+  const pages = Math.max(A.nbPages, B?.nbPages || 1);
   cmp.page = Math.min(cmp.page, pages);
   $("cmp-pages").hidden = pages <= 1;
   $("cmp-page-texte").textContent = `${cmp.page} / ${pages}`;
-  const [pa, pb] = await Promise.all([pageDe(A, cmp.page), pageDe(B, cmp.page)]);
+  const [pa, pb] = await Promise.all([pageDe(A, cmp.page), B && pageDe(B, cmp.page)]);
   if (jeton !== cmp.jeton) return;
-  cmp.diff = compare(pa, pb);
-  cmp.base = largeurAjustee(pa, pb);
+  cmp.diff = B && compare(pa, pb);
+  cmp.base = largeurAjustee(pa, pb || pa);
   const base = cmp.base * (cmp.ajuste ? 1 : cmp.zoom);
-  const [ca, cb] = await Promise.all([dessinePage("a", A, pa, base, jeton), dessinePage("b", B, pb, base, jeton)]);
-  if (jeton !== cmp.jeton || !ca || !cb) return;
+  const [ca, cb] = await Promise.all([dessinePage("a", A, pa, base, jeton), B && dessinePage("b", B, pb, base, jeton)]);
+  if (jeton !== cmp.jeton || !ca) return;
+  $("cmp-zoom").textContent = `${Math.round((base / (pa.W * CMP_PX_PAR_POINT)) * 100)} %`;
+  if (!cb) return;
   const { masque, part } = pixelsDifferents(ca, cb);
   posePixels("a", masque);
   posePixels("b", masque);
   cmp.part = part;
-  $("cmp-zoom").textContent = `${Math.round((base / (pa.W * CMP_PX_PAR_POINT)) * 100)} %`;
   rendZones();
   rendDifferences();
   appliqueMode();
@@ -359,6 +369,7 @@ function appliqueMode() {
     const on = x.dataset.mode === cmp.mode;
     x.classList.toggle("is-on", on);
     x.setAttribute("aria-checked", String(on));
+    x.disabled = cmp.pile.length < 2;
   });
 }
 
@@ -501,7 +512,7 @@ $("cmp-pixels").addEventListener("click", (e) => {
   document.querySelectorAll(".cmp-pixels").forEach((c) => (c.hidden = !cmp.pixels));
 });
 function changeMode(mode) {
-  if (mode === cmp.mode) return;
+  if (mode === cmp.mode || cmp.pile.length < 2) return;
   // un fondu court entre deux affichages
   $("cmp-vues").classList.add("is-transition");
   setTimeout(() => $("cmp-vues").classList.remove("is-transition"), 260);
@@ -669,7 +680,7 @@ document.addEventListener("click", (e) => {
 });
 
 new ResizeObserver(() => {
-  if (cmp.ajuste && cmp.pile.length > 1) {
+  if (cmp.ajuste && cmp.pile.length) {
     clearTimeout(minuteurZoom);
     minuteurZoom = setTimeout(rendComparaison, 200);
   }

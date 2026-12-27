@@ -178,6 +178,11 @@ test("3. la session est memorisee sur l'appareil (cookie persistant, HttpOnly, S
   assert.equal((await reouvert.va("/")).status, 200);
   assert.equal((await reouvert.va("/api/stats")).status, 200);
   assert.equal((await reouvert.va("/connexion")).status, 302, "deja connecte : la connexion renvoie au dashboard");
+
+  // une page qui n'existe pas ramene au dashboard ; un fichier absent reste un 404
+  const perdue = await reouvert.va("/nimporte");
+  assert.deepEqual([perdue.status, perdue.entetes.get("location")], [302, "/"]);
+  assert.equal((await reouvert.va("/absent.js")).status, 404);
 });
 
 // --- 4. un autre appareil ----------------------------------------------------------------

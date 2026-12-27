@@ -131,11 +131,11 @@
   <section class="cmp-vues" id="cmp-vues" data-mode="cote">
     <article class="cmp-vue" data-cote="a">
       <header class="cmp-vue-tete"><span class="cmp-lettre is-a">A</span><span class="cmp-vue-nom" id="cmp-nom-a">—</span><span class="cmp-vue-role">référence</span></header>
-      <div class="cmp-scene" id="cmp-scene-a"><div class="cmp-feuille" id="cmp-feuille-a"><canvas></canvas><canvas class="cmp-pixels"></canvas><div class="cmp-zones"></div></div></div>
+      <div class="cmp-scene" id="cmp-scene-a"><div class="cmp-feuille" id="cmp-feuille-a"><canvas></canvas><canvas class="cmp-pixels"></canvas><div class="cmp-zones"></div></div><label class="cmp-attend" for="cmp-q"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Choisis la première étiquette</label></div>
     </article>
     <article class="cmp-vue" data-cote="b">
       <header class="cmp-vue-tete"><span class="cmp-lettre is-b">B</span><span class="cmp-vue-nom" id="cmp-nom-b">—</span><span class="cmp-vue-role" id="cmp-role-b">comparée</span></header>
-      <div class="cmp-scene" id="cmp-scene-b"><div class="cmp-feuille" id="cmp-feuille-b"><canvas></canvas><canvas class="cmp-pixels"></canvas><div class="cmp-zones"></div></div></div>
+      <div class="cmp-scene" id="cmp-scene-b"><div class="cmp-feuille" id="cmp-feuille-b"><canvas></canvas><canvas class="cmp-pixels"></canvas><div class="cmp-zones"></div></div><label class="cmp-attend" for="cmp-q"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Choisis la deuxième étiquette</label></div>
     </article>
     <div class="cmp-rideau" id="cmp-rideau" hidden><span class="cmp-rideau-poignee"><svg class="icon"><use href="#i-rideau"/></svg></span><b class="cmp-lettre is-a">A</b><b class="cmp-lettre is-b">B</b></div>
     <div class="cmp-pilule" role="toolbar" aria-label="Vue">
@@ -166,7 +166,7 @@
     <div class="cmp-legende" id="cmp-legende" aria-label="Légende : cliquer pour masquer ou montrer">
       <button type="button" class="cmp-cle is-modifie" data-statut="modifie" aria-pressed="true">Modifiés</button><button type="button" class="cmp-cle is-deplace" data-statut="deplace" aria-pressed="true">Déplacés</button><button type="button" class="cmp-cle is-ajoute" data-statut="ajoute" aria-pressed="true">Ajoutés</button><button type="button" class="cmp-cle is-supprime" data-statut="supprime" aria-pressed="true">Supprimés</button><button type="button" class="cmp-cle is-identique" data-statut="identique" aria-pressed="true">Identiques</button>
     </div>
-    <div class="ed-panneau-corps" id="cmp-differences"><p class="ed-aide">Ajoute deux étiquettes.</p></div>
+    <div class="ed-panneau-corps" id="cmp-differences"><p class="ed-aide">Les différences s'affichent ici dès que deux étiquettes sont choisies.</p></div>
   </aside>
 </main>
 
