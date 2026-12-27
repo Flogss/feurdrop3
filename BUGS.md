@@ -167,7 +167,15 @@ Facturation de la période (API Railway, 27/09 → 22/10) : feurdrop3 8 378 GB-m
 | R13 | Mineure | Éditeur | Export | « Erreur interne » quand Telegram ne donne pas le fichier | corrigé : la raison est dite (test) |
 | R14 | Vitesse | Serveur | Graphiques, contrôle des dépôts | Chaque graphique convertissait la date de chaque colis ; les dimanches étaient comptés jour par jour | corrigé, mêmes réponses (4 200 colis : 12,3 → 2,9 ms par graphique, 35 → 21 ms pour le contrôle) |
 | R15 | Vitesse | Site | Fichiers envoyés | Les commentaires du code partaient avec les pages | corrigé : script 93 → 75 Ko, styles 58 → 47 Ko, compressés (test : même code, mot à mot) |
+| R16 | Moyenne | Bordereaux, téléphone | Liste, visionneuse | Une demi-étiquette visible, l'étiquette ouverte restait hors de l'écran, menu des catégories à moitié sorti, barre d'outils coupée | corrigé |
+| R17 | Moyenne | Éditeur | Texte | Un texte en gras perdait son gras une fois modifié ; état d'enregistrement caché sur petit écran ; bandeau par-dessus les boutons ; mesures avec un point (« 99.8 ») | corrigé |
+| R18 | Mineure | Comparateur, téléphone | Mise en page | Étiquettes minuscules, boutons sans effet hors du mode « Côte à côte » | corrigé |
+| R19 | Moyenne | Site | Mode locker | Écran tout blanc au lieu de « Code pas encore arrivé » quand l'image d'avant finissait de charger | corrigé (essayé) |
+| R20 | Mineure | Site | Suivi en direct | Une deuxième liste prenait la suite : le compteur restait sur le total de la première | corrigé (essayé) |
+| R21 | Moyenne | Site | Contrôle des dépôts | Téléphone : numéro de suivi coupé en cinq morceaux ; toutes les lignes bleues au lieu de la couleur de leur statut ; textes coupés malgré la place libre | corrigé |
+| R22 | Moyenne | Site | Coupure réseau | « En direct » affiché sur les Dépôts serveur injoignable ; Historique vide sans un mot ; Imprimé, locker et bordereaux restaient en panne au retour du réseau ; « Afficher plus » effaçait la liste des bordereaux | corrigé (essayé, réseau coupé puis rendu) |
+| R23 | Mineure | Site, clavier | Itinéraire | Entrée sur la croix « Éviter » ouvrait l'arrêt au lieu de l'éviter | corrigé |
 
-Vérifications : tous les écrans à 10 largeurs (320 à 1920 px) dans le moteur de Safari, environ 350 clics automatiques sans erreur JavaScript, base vide et noms très longs, clavier. Pas d'iPhone réel.
+Vérifications : tous les écrans à 10 largeurs (320 à 1920 px) dans le moteur de Safari, plus de 500 clics automatiques sans erreur JavaScript, base vide et noms très longs, vraies étiquettes PDF fabriquées pour l'essai, réseau coupé, clavier. Pas d'iPhone réel.
 
 Laissé tel quel : deux tests de l'éditeur (`editeur.test.js`, `editeur-images.test.js`) vérifient qu'un code transporteur d'origine ne peut pas être changé ; cette protection a été retirée exprès le 18/11 (877abd4), ils échouent donc depuis.

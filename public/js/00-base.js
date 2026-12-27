@@ -51,6 +51,9 @@ const avecSouris = window.matchMedia("(hover: hover) and (pointer: fine)").match
 const ico = (nom, classe = "") =>
   `<svg class="icon${classe ? ` ${classe}` : ""}" aria-hidden="true"><use href="#i-${nom}"/></svg>`;
 
+// un texte du serveur : son « : », son « ? » ou son « ×3 » ne part pas seul a la ligne
+const insecable = (texte) => String(texte).replace(/ (?=[:;!?»×])/g, "\u00a0");
+
 function escapeHtml(str) {
   // null / undefined : rien (et non « null » a l'ecran), comme sur les pages bordereaux
   return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -251,8 +254,7 @@ function toast(message, type = "success", duree = type === "error" ? 5200 : 3400
   }
   el.setAttribute("role", type === "error" ? "alert" : "status");
   el.innerHTML = `<span class="toast-icon">${ico(TOAST_ICONES[type] || "info")}</span><span></span><span class="toast-temps"></span>`;
-  // (un message du serveur : son « : » ou son « ? » ne part pas seul a la ligne)
-  el.children[1].textContent = String(message).replace(/ (?=[:;!?»])/g, "\u00a0");
+  el.children[1].textContent = insecable(message);
   el.lastChild.style.animationDuration = `${duree}ms`;
   // le meme message deja a l'ecran : il est remplace, pas empile
   for (const t of [...pile.children]) if (t.children[1].textContent === el.children[1].textContent) t.remove();

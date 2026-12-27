@@ -9,7 +9,15 @@
 @media (max-width: 479px) {
   .journal-card .journal-filtres { width: 100%; gap: 0; }
   .journal-card .journal-filtre { flex: 1 1 auto; padding: 0 6px; }
-  .journal-ligne .journal-titre, .journal-ligne .journal-detail { white-space: normal; text-wrap: pretty; }
+  .journal-ligne .journal-titre { white-space: normal; text-wrap: pretty; }
+  /* sans montant a droite, le detail passe sous l'heure et prend la largeur */
+  .journal-ligne.sans-montant { row-gap: 2px; }
+  .sans-montant .journal-icone { grid-row: 1 / span 2; }
+  .sans-montant .journal-texte { display: contents; }
+  .sans-montant .journal-titre { align-self: end; }
+  .sans-montant .journal-detail { grid-column: 2 / -1; align-self: start; }
+  .sans-montant .journal-droite { grid-area: 1 / 3; }
+  .sans-montant .journal-titre:last-child { grid-row: 1 / span 2; align-self: center; }
 }
 .journal-filtres {
   display: flex;
@@ -76,7 +84,7 @@
 .journal-icone .icon { width: 17px; height: 17px; stroke-width: 2; }
 .journal-texte { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .journal-titre { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.journal-detail { font-size: 12.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.journal-detail { font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; text-wrap: pretty; }
 .journal-droite { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .journal-valeur { font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .journal-meta { font: 500 11px/1 var(--font-mono); color: var(--text-3); white-space: nowrap; }

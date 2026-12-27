@@ -162,7 +162,7 @@
   animation: bdx-monte var(--t-4) var(--ease-out) both;
 }
 .bdx-groupe { display: flex; align-items: center; gap: 2px; }
-.bdx-groupe + .bdx-groupe { padding-left: 6px; border-left: 1px solid rgb(255 255 255 / 0.08); }
+.bdx-groupe:not([hidden]) ~ .bdx-groupe { padding-left: 6px; border-left: 1px solid rgb(255 255 255 / 0.08); }
 .bdx-groupe[hidden] { display: none; }
 .bdx-outil {
   display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 11px; border: 0;
@@ -550,6 +550,11 @@
   transform-origin: top right; animation: menu-ouvre 170ms var(--ease-out) both;
 }
 @keyframes menu-ouvre { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+/* telephone : le menu prend la largeur de la barre (accroche a son bouton, il sortait de l'ecran) */
+@media (max-width: 760px) {
+  .menu-ancre { position: static; }
+  .menu-verre { left: 14px; right: 14px; width: auto; transform-origin: top center; }
+}
 .menu-titre { margin: 6px 10px 4px; font: 650 11px/1.2 var(--font-sans); letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .menu-item {
   display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px;
@@ -626,7 +631,7 @@
 /* la visionneuse : la scene bord a bord, l'etiquette entiere, la barre flottante */
 .page-atelier .bdx-visionneuse { border-radius: 20px; }
 .page-atelier .bdx-scene { padding: 28px 32px 86px; }
-.page-atelier .bdx-barre { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; flex-wrap: nowrap; border-radius: 16px; }
+.page-atelier .bdx-barre { position: absolute; left: 0; right: 0; bottom: 16px; width: max-content; max-width: calc(100% - 16px); margin: 0 auto; flex-wrap: nowrap; border-radius: 16px; }
 .page-atelier .bdx-vide { inset: 0; }
 
 /* le panneau : l'en-tete, puis les actions (toujours visibles), puis le reste */
@@ -640,8 +645,11 @@
   .atelier-haut { height: auto; flex-wrap: wrap; padding: 10px 14px; gap: 10px; }
   /* le titre a cote du logo, la suite de la barre en dessous */
   .atelier-haut .bdx-titres, .atelier-haut .ed-titres { flex: 1 1 200px; max-width: none; }
-  .page-atelier .bdx-visionneuse { height: 70vh; }
-  .page-atelier .bdx-gauche { max-height: 52vh; }
+  .page-atelier .bdx-visionneuse { height: 70vh; scroll-margin-top: 10px; }
+  /* la hauteur revient a la liste : les filtres la mangeaient presque toute */
+  .page-atelier .bdx-gauche { max-height: none; }
+  .page-atelier :is(.bdx-liste, .bdx-resultats) { flex: none; max-height: 46vh; }
+  .page-atelier.is-sans-panneau .bdx-panneau { display: none; }
 }
 .bdx-ligne-meta-haut { display: inline-flex; align-items: center; gap: 5px; }
 .page-atelier .bdx-ligne-meta-haut .bdx-cat { display: inline-flex; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -654,7 +662,14 @@
 }
 .page-atelier .bdx-gauche > .bdx-onglets { flex: none; flex-direction: row; gap: 3px; min-height: 0; }
 .page-atelier .bdx-barre .bdx-groupe, .page-atelier .bdx-barre .bdx-outil-texte { flex-shrink: 0; }
-.page-atelier .bdx-barre .bdx-groupe + .bdx-groupe { margin-left: 4px; padding-left: 8px; }
+.page-atelier .bdx-barre .bdx-groupe:not([hidden]) ~ .bdx-groupe { margin-left: 4px; padding-left: 8px; }
+@media (max-width: 360px) { .page-atelier .bdx-p-actions .btn .icon { display: none; } }
+/* telephone, plusieurs pages : la barre passe sur deux lignes, l'etiquette lui laisse la place */
+@media (max-width: 480px) {
+  .page-atelier .bdx-visionneuse:has(#bdx-pages:not([hidden])) .bdx-barre { flex-wrap: wrap; }
+  .page-atelier .bdx-visionneuse:has(#bdx-pages:not([hidden])) .bdx-groupe { margin: 0; padding: 0; border: 0; }
+  .page-atelier .bdx-visionneuse:has(#bdx-pages:not([hidden])) .bdx-scene { padding-bottom: 122px; }
+}
 .page-atelier .bdx-p-infos { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
 .page-atelier .bdx-p-infos dd { white-space: normal; overflow: visible; }
 /* « à partir du » vide : le champ reste discret (WebKit y montre la date du jour) */

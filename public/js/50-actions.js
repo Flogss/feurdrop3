@@ -53,7 +53,7 @@ const CHARGEMENTS_PAR_VUE = {
   // la page de l'historique suit les nouveaux evenements comme le faisait la carte
   historique: () => [loadJournal()],
   // relu au plus toutes les 15 s : la page ne change qu'aux passages de la file
-  depots: () => [loadDepots(false)],
+  depots: () => [litDepots()],
   // les chiffres d'abord : ils disent si les revenus ont pu changer
   stats: () => [loadStats(false).then(() => loadRevenueStats(false))],
   colis: () => [loadStats(false), loadDebts(), loadSenders(), loadMergeCandidates(), loadSecurite(), loadAccesBot(), loadPassePas()],
@@ -68,8 +68,12 @@ async function verifieCommandes() {
   const s = await fetchJSON("/api/stats", {}, { essais: 1 });
   majPastilleImprime(s.aImprimer);
   rendHeuresDrop(s.heuresDrop, s.byCarrier);
-  // de nouvelles etiquettes : l'onglet Imprime les montre tout de suite
-  if (noteEnAttente(s.pendingCount) && currentView === "imprime") loadImprime().catch(() => {});
+  // de nouvelles etiquettes : l'onglet Imprime les montre tout de suite. Et une
+  // liste restee en panne se recharge des que le serveur repond
+  const enPanne = (id) => $(id).dataset.etat === "erreur";
+  const nouvelles = noteEnAttente(s.pendingCount);
+  if (currentView === "imprime" && (nouvelles || enPanne("imp-categories"))) loadImprime().catch(() => {});
+  if (currentView === "special" && enPanne("special-list")) loadSpecial();
 }
 
 // Au reveil de l'appareil, le reseau met un instant a revenir : un premier echec

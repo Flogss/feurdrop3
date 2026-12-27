@@ -26,6 +26,7 @@ const POLICES = [
   ["Courier", "Courier"],
   ["Courier-Bold", "Courier gras"],
 ];
+const GRAS = { Helvetica: "Helvetica-Bold", "Times-Roman": "Times-Bold", Courier: "Courier-Bold" };
 const CSS_POLICE = {
   Helvetica: "400 1em Helvetica, Arial, sans-serif",
   "Helvetica-Bold": "700 1em Helvetica, Arial, sans-serif",
@@ -79,7 +80,8 @@ const ed = {
 
 const uid = () => `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
-const enMm = (pt) => Math.round(pt * MM * 10) / 10;
+const enMm = (pt) => Math.round(pt * MM * 10) / 10; // pour un champ
+const virgule = (n) => String(n).replace(".", ","); // pour l'affichage
 const depuisMm = (mm) => mm / MM;
 
 // --- Le modele -------------------------------------------------------------------------
@@ -578,8 +580,8 @@ function rendSelection() {
   s.setAttribute("style", placement(b) + (unSeul?.rotation ? `;transform:rotate(${unSeul.rotation}deg)` : ""));
   const poignees = unSeul ? poigneesDe(unSeul).map((p) => `<span class="ed-poignee is-${p}" data-poignee="${p}"></span>`).join("") : "";
   const tourne = APP_MAC && unSeul && unSeul.type === "image" && !unSeul.verrou ? '<span class="ed-rotation" data-rotation title="Faire pivoter (Maj : par 15°)"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></span>' : "";
-  const angle = unSeul?.rotation ? ` · ${Math.round(unSeul.rotation * 10) / 10}°` : "";
-  const html = `${tourne}${poignees}<span class="ed-dimensions">${liste.length > 1 ? `${liste.length} éléments · ` : ""}${enMm(b.l)} × ${enMm(b.h)} mm${angle}</span>`;
+  const angle = unSeul?.rotation ? ` · ${virgule(Math.round(unSeul.rotation * 10) / 10)}°` : "";
+  const html = `${tourne}${poignees}<span class="ed-dimensions">${liste.length > 1 ? `${liste.length} éléments · ` : ""}${virgule(enMm(b.l))} × ${virgule(enMm(b.h))} mm${angle}</span>`;
   if (s.innerHTML !== html) s.innerHTML = html;
   s.classList.toggle("is-verrou", Boolean(unSeul?.verrou));
   s.classList.toggle("is-recadrage", Boolean(unSeul && ed.recadrage === unSeul.id));
@@ -604,8 +606,8 @@ function blocPosition(e) {
     ${champMm("x", e.x, "X", e.verrou)}${champMm("y", e.y, "Y", e.verrou)}${champMm("l", e.l, "L", e.verrou)}${champMm("h", e.h, "H", e.verrou)}
   </div>
   <div class="ed-ligne-boutons">
-    <button class="ed-petit" type="button" data-action="centrer-h">Centrer horizontalement</button>
-    <button class="ed-petit" type="button" data-action="centrer-v">Centrer verticalement</button>
+    <button class="ed-petit" type="button" data-action="centrer-h">Centrer en largeur</button>
+    <button class="ed-petit" type="button" data-action="centrer-v">Centrer en hauteur</button>
   </div></section>`;
 }
 
@@ -629,7 +631,7 @@ function rendProprietes() {
       `<button class="ed-tuile${extra}" type="button" data-tuile="${outil}"><svg class="icon"><use href="#i-${icone}"/></svg><span>${titre}</span><kbd>${touche}</kbd></button>`;
     zone.innerHTML = `
       <section class="ed-bloc ed-bloc-document"><h3>Document</h3>
-        <div class="ed-document"><b>Page ${ed.page}${ed.nbPages > 1 ? ` / ${ed.nbPages}` : ""}</b><span>${enMm(ed.W)} × ${enMm(ed.H)} mm</span><span>${pluriel(modifs, "modification")}</span></div></section>
+        <div class="ed-document"><b>Page ${ed.page}${ed.nbPages > 1 ? ` / ${ed.nbPages}` : ""}</b><span>${virgule(enMm(ed.W))} × ${virgule(enMm(ed.H))} mm</span><span>${pluriel(modifs, "modification")}</span></div></section>
       <section class="ed-bloc"><h3>Ajouter</h3>
         <div class="ed-tuiles">
           ${tuile("texte", "texte", "Texte", "T")}${tuile("barres", "barcode", "Code-barres", "B")}${tuile("qr", "qr", "QR code", "Q")}${tuile("rect", "carre", "Rectangle", "R")}${APP_MAC ? tuile("image", "image", "Image", "I", " is-large") : ""}
@@ -639,13 +641,16 @@ function rendProprietes() {
   }
   if (liste.length > 1) {
     zone.innerHTML = `
-      <section class="ed-bloc"><h3>${liste.length} éléments</h3>
+      <section class="ed-bloc"><h3>Aligner ${liste.length} éléments</h3>
         <div class="ed-aligner">
-          ${[["gauche", "Aligner à gauche"], ["centre-h", "Centrer horizontalement"], ["droite", "Aligner à droite"], ["haut", "Aligner en haut"], ["milieu-v", "Centrer verticalement"], ["bas", "Aligner en bas"]]
-            .map(([k, t]) => `<button class="ed-petit" type="button" data-aligne="${k}">${t}</button>`)
+          ${[["gauche", "Gauche", "Aligner à gauche"], ["centre-h", "Centre", "Centrer horizontalement"], ["droite", "Droite", "Aligner à droite"], ["haut", "Haut", "Aligner en haut"], ["milieu-v", "Milieu", "Centrer verticalement"], ["bas", "Bas", "Aligner en bas"]]
+            .map(([k, t, aide]) => `<button class="ed-petit" type="button" data-aligne="${k}" title="${aide}" aria-label="${aide}">${t}</button>`)
             .join("")}
-          <button class="ed-petit" type="button" data-distribue="h">Répartir horizontalement</button>
-          <button class="ed-petit" type="button" data-distribue="v">Répartir verticalement</button>
+        </div></section>
+      <section class="ed-bloc"><h3>Répartir</h3>
+        <div class="ed-ligne-boutons">
+          <button class="ed-petit" type="button" data-distribue="h">En largeur</button>
+          <button class="ed-petit" type="button" data-distribue="v">En hauteur</button>
         </div></section>
       <section class="ed-bloc ed-ligne-boutons">
         <button class="ed-petit" type="button" data-action="dupliquer">Dupliquer</button>
@@ -746,13 +751,13 @@ function rendCalques() {
         .map(
           (e) => `<li class="ed-calque-ligne${ed.selection.has(e.id) ? " is-on" : ""}" data-calque="${e.id}">
         <span class="ed-calque-type">${vignetteCalque(e)}</span>
-        <span class="ed-calque-nom">${escapeHtml(nomElement(e))}${e.origine === "original" ? `<em>${e.modifie ? "étiquette · modifié" : "étiquette"}</em>` : ""}</span>
+        <span class="ed-calque-nom">${escapeHtml(nomElement(e))}${e.origine === "original" ? `<em${e.modifie ? ' class="is-modifie"' : ""}>${e.modifie ? "étiquette · modifié" : "étiquette"}</em>` : ""}</span>
         <span class="ed-calque-ordre"><button class="bdx-outil" type="button" data-calque-action="monter" aria-label="Monter d'un cran" title="Monter d'un cran"><svg class="icon"><use href="#i-chevron-down"/></svg></button><button class="bdx-outil" type="button" data-calque-action="descendre" aria-label="Descendre d'un cran" title="Descendre d'un cran"><svg class="icon"><use href="#i-chevron-down"/></svg></button></span>
         <button class="bdx-outil${e.verrou ? " is-on" : ""}" type="button" data-calque-action="verrou" aria-label="${e.verrou ? "Déverrouiller" : "Verrouiller"}"><svg class="icon"><use href="#i-cadenas"/></svg></button>
       </li>`
         )
         .join("")}</ul>`
-    : `<p class="ed-aide">Aucun élément.</p>`;
+    : `<p class="ed-aide">Rien de modifié. Ce que tu changes ou ajoutes apparaît ici.</p>`;
 }
 
 // --- Actions -------------------------------------------------------------------------------
@@ -2036,6 +2041,12 @@ async function rendCanvas() {
 async function textesDe(page, pdfjs) {
   const vp = page.getViewport({ scale: 1 });
   const contenu = await page.getTextContent();
+  // pdf.js ne connait les polices de la page (et leur graisse) qu'apres ses operations
+  await page.getOperatorList();
+  const estGras = (nom) => {
+    const f = page.commonObjs.has(nom) ? page.commonObjs.get(nom) : null;
+    return Boolean(f && (f.bold || f.black));
+  };
   const textes = [];
   contenu.items.forEach((it, i) => {
     if (!it.str || !it.str.trim()) return;
@@ -2044,7 +2055,8 @@ async function textesDe(page, pdfjs) {
     const taille = Math.abs(t[3]);
     if (taille < 2) return;
     const famille = contenu.styles[it.fontName]?.fontFamily || "sans-serif";
-    const police = /mono/.test(famille) ? "Courier" : /serif/.test(famille) && !/sans/.test(famille) ? "Times-Roman" : "Helvetica";
+    const maigre = /mono/.test(famille) ? "Courier" : /serif/.test(famille) && !/sans/.test(famille) ? "Times-Roman" : "Helvetica";
+    const police = estGras(it.fontName) ? GRAS[maigre] : maigre;
     const largeur = it.width || taille * it.str.length * 0.5;
     textes.push({ cle: `t${i}`, texte: it.str, x: t[4], y: t[5] - taille * 0.86, l: largeur, h: taille * 1.12, taille: Math.round(taille * 10) / 10, police });
   });
@@ -2117,7 +2129,7 @@ function migreElements(n) {
     e.depart = { x: zone.x, y: zone.y, l: zone.l, h: zone.h, rotation: 0 };
     e.source = e.masque || { ...e.depart };
     if (t && e.retape === undefined) {
-      e.retape = e.texte !== t.texte || e.police !== t.police || Math.abs(e.taille - t.taille) > 0.05 || e.couleur !== "#000000" || (e.alignement || "gauche") !== "gauche";
+      e.retape = e.texte !== t.texte || (e.police !== t.police && GRAS[e.police] !== t.police) || Math.abs(e.taille - t.taille) > 0.05 || e.couleur !== "#000000" || (e.alignement || "gauche") !== "gauche";
     }
   }
 }
@@ -2200,8 +2212,12 @@ $("ed-proprietes").addEventListener("input", (evt) => {
     ajusteTexte(e);
     marqueRetape(e);
     rendElements();
+    for (const k of ["l", "h"]) $("ed-proprietes").querySelector(`[data-prop="${k}"]`).value = enMm(e[k]);
     clearTimeout(minuteurValeur);
-    minuteurValeur = setTimeout(() => engage(`Modifier le texte ${nomElement(e)}`), 700);
+    minuteurValeur = setTimeout(() => {
+      engage(`Modifier le texte ${nomElement(e)}`);
+      rendCalques();
+    }, 700);
     return;
   }
   if (prop === "taille") {

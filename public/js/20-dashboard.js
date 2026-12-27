@@ -1105,12 +1105,14 @@ function ligneJournal(e, nouvelle) {
   const icone = annule ? "i-refresh" : ICONES_JOURNAL[e.kind] || "i-info";
   const valeur = e.valeur != null && e.valeur !== 0 ? `<span class="journal-valeur">${euro(e.valeur)}</span>` : "";
   const heure = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  // « par dashboard » : la droite de la ligne dit deja « Site »
+  const detail = insecable((e.detail || "").replace(/^par dashboard(?: · )?/, ""));
   return `
-    <div class="journal-ligne k-${escapeAttr(e.kind)}${annule ? " annule" : ""}${nouvelle ? " is-new" : ""}" data-id="${e.id}">
+    <div class="journal-ligne k-${escapeAttr(e.kind)}${valeur ? "" : " sans-montant"}${annule ? " annule" : ""}${nouvelle ? " is-new" : ""}" data-id="${e.id}">
       <span class="journal-icone"><svg class="icon"><use href="#${icone}"/></svg></span>
       <div class="journal-texte">
         <span class="journal-titre">${escapeHtml(e.texte)}</span>
-        ${e.detail ? `<span class="journal-detail">${escapeHtml(e.detail)}</span>` : ""}
+        ${detail ? `<span class="journal-detail">${escapeHtml(detail)}</span>` : ""}
       </div>
       <div class="journal-droite">
         ${valeur}
@@ -1144,7 +1146,15 @@ function rendJournal(nouveaux = new Set()) {
 // le journal n'a pas bouge.
 async function loadJournal() {
   const filtre = journalEtat.filtre;
-  const r = await fetchJSON(`/api/journal?limite=30${filtre ? `&filtre=${filtre}` : ""}`);
+  const liste = $("journal-liste");
+  if (!liste.children.length) liste.innerHTML = squelettes(5);
+  let r;
+  try {
+    r = await fetchJSON(`/api/journal?limite=30${filtre ? `&filtre=${filtre}` : ""}`);
+  } catch (err) {
+    if (!journalEtat.charge) liste.innerHTML = vide("alert", "Historique indisponible", escapeHtml(err.message));
+    throw err;
+  }
   if (filtre !== journalEtat.filtre) return; // un autre filtre a ete choisi entre-temps
   const premier = r.entrees[0]?.id || 0;
   if (journalEtat.charge && premier === journalEtat.dernierId && journalEtat.entrees.length >= r.entrees.length) return;

@@ -28,6 +28,7 @@ const depotsEtat = {
   recherche: "",
   tri: "pas_encore",
   charge: 0,
+  lecture: null, // la derniere lecture (une promesse)
   suiviPassage: null,
   detail: null,
   serie: null, // constats a la suite : { ids, position }
@@ -98,9 +99,19 @@ function depotStatutTransporteur(l) {
   return l.verifieLe ? "Inconnu du transporteur" : l.transporteur.methode === "navigateur" ? "En attente du Mac" : "Pas encore vérifié";
 }
 
-async function loadDepots(force = false) {
-  if (!force && Date.now() - depotsEtat.charge < 15000) return;
-  depotsEtat.charge = Date.now();
+// Une lecture de moins de 15 s suffit : la meme promesse, reussie ou non. Le
+// rafraichissement attend sa reponse pour dire « En direct » (il le disait sans
+// avoir rien demande, serveur injoignable) ; les gestes, eux, n'attendent rien.
+const loadDepots = (force) => litDepots(force).catch(() => {});
+function litDepots(force = false) {
+  if (force || Date.now() - depotsEtat.charge >= 15000) {
+    depotsEtat.charge = Date.now();
+    depotsEtat.lecture = litDepotsServeur();
+  }
+  return depotsEtat.lecture;
+}
+
+async function litDepotsServeur() {
   const box = $("depots-lignes");
   if (!depotsEtat.donnees) box.innerHTML = squelettes(4);
   try {
@@ -112,7 +123,9 @@ async function loadDepots(force = false) {
     rendCampagne(d.etat.campagne);
     if (d.etat.campagne?.campagne?.statut === "active") suisCampagne();
   } catch (err) {
+    depotsEtat.charge = 0; // le prochain tour reessaie, sans attendre 15 s
     if (!depotsEtat.donnees) box.innerHTML = vide("alert", "Contrôle indisponible", escapeHtml(err.message));
+    throw err;
   }
 }
 
@@ -379,7 +392,10 @@ function ligneDepot(l) {
   const verdict = DEPOTS_COURTS[c.categorie] || c.libelle;
   // « hors délai » : dans la ligne du dessous (le badge reste court)
   const horsDelai = c.categorie === "non_confirme" && c.enRetard;
-  const quand = manuel ? (c.constat ? `constaté ${depotIlYa(c.constat.le)}` : "à constater") : depotIlYa(l.verifieLe || l.essaiLe);
+  const lu = l.verifieLe || l.essaiLe;
+  const quand = manuel
+    ? c.constat ? `constaté ${depotIlYa(c.constat.le)}` : "à constater"
+    : lu ? `<span class="depot-mot">vérifié </span>${depotIlYa(lu)}` : `jamais<span class="depot-mot"> vérifié</span>`;
   const numero = escapeAttr(l.numero);
   return `
     <div class="depot-ligne cat-${escapeAttr(c.categorie)}${l.attention ? " attention" : ""}" data-key="${l.colisId}" data-depot="${l.colisId}">
@@ -401,7 +417,7 @@ function ligneDepot(l) {
         <span class="depot-sous">${dernier ? `${depotHeureTransporteur(dernier.le, dernier.jourSeul)}${dernier.lieu ? ` · ${escapeHtml(dernier.lieu)}` : ""}` : escapeHtml(c.raison)}</span>
       </div>
       <div class="depot-cell depot-verifie">
-        <span class="depot-sous">${l.erreur ? `<span class="depot-erreur">${ico("alert")}erreur</span> · ` : ""}${escapeHtml(quand)}</span>
+        <span class="depot-sous">${l.erreur ? `<span class="depot-erreur">${ico("alert")}erreur</span> · ` : ""}${quand}</span>
       </div>
       <div class="depot-actions">
         ${manuel ? "" : `<button class="icon-btn icon-btn-sm" type="button" data-depot-verifier title="Vérifier maintenant" aria-label="Vérifier ${numero} maintenant">${ico("refresh")}</button>`}
@@ -567,7 +583,7 @@ function rendCampagne(etat) {
           <span class="carrier depot-transporteur" data-carrier="${escapeAttr(t.code)}"><i class="carrier-dot"></i>${escapeHtml(t.nom)}</span>
           <span class="campagne-methode">${methode}</span>
           <span class="campagne-detail">${detail}</span>
-          ${t.message ? `<span class="campagne-message" title="${escapeAttr(t.message)}">${escapeHtml(t.message)}</span>` : ""}
+          ${t.message ? `<span class="campagne-message" title="${escapeAttr(t.message)}">${escapeHtml(insecable(t.message))}</span>` : ""}
           <span class="campagne-mini" style="--p:${t.total ? ((t.total - t.restants) / t.total).toFixed(3) : 1}"></span>
         </div>`;
     })

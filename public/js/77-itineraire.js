@@ -362,7 +362,7 @@ function rendResultat(d) {
   $("iti-distance").textContent = distanceTexte(d.total.distance);
   $("iti-nb").textContent = String(d.arrets.length);
   $("iti-nb-unite").textContent = d.arrets.length > 1 ? "boîtes" : "boîte";
-  $("iti-alertes").innerHTML = (d.avertissements || []).map((t) => `<p class="iti-alerte">${ico("alert")}<span>${escapeHtml(t)}</span></p>`).join("");
+  $("iti-alertes").innerHTML = (d.avertissements || []).map((t) => `<p class="iti-alerte">${ico("alert")}<span>${escapeHtml(insecable(t))}</span></p>`).join("");
 
   const n = (liens) => liens.length;
   const boutons = [];
@@ -442,8 +442,9 @@ $("iti-arrets").addEventListener("click", (e) => {
   if (li) choisitArret(Number(li.dataset.i));
 });
 $("iti-arrets").addEventListener("keydown", (e) => {
-  const li = e.target.closest(".iti-arret");
-  if (li && (e.key === "Enter" || e.key === " ")) {
+  const li = e.target;
+  // la ligne elle-meme : sur la croix « Éviter », Entree garde son role
+  if (li.matches(".iti-arret") && (e.key === "Enter" || e.key === " ")) {
     e.preventDefault();
     choisitArret(Number(li.dataset.i));
   }

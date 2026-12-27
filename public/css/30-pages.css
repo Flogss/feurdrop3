@@ -431,7 +431,7 @@
 /* une paire incomplete doit sauter aux yeux avant de partir */
 .sp-card.incomplete { border-color: rgb(var(--danger-rgb) / 0.4); background: linear-gradient(180deg, rgb(var(--danger-rgb) / 0.08), transparent), var(--surface); }
 .sp-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.sp-num { font: 760 25px/1 var(--font-display); letter-spacing: -0.03em; color: var(--special); text-shadow: 0 0 18px rgb(var(--special-rgb) / 0.5); }
+.sp-num { white-space: nowrap; font: 760 25px/1 var(--font-display); letter-spacing: -0.03em; color: var(--special); text-shadow: 0 0 18px rgb(var(--special-rgb) / 0.5); }
 .sp-card.incomplete .sp-num { color: var(--danger); text-shadow: 0 0 18px rgb(var(--danger-rgb) / 0.5); }
 .sp-state {
   display: inline-flex;

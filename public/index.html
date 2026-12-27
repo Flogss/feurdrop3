@@ -355,11 +355,11 @@
           <p class="page-sub" id="imp-total">—</p>
         </div>
         <div class="page-cta imp-ctas">
-          <button class="btn btn-secondary btn-lg" id="imp-choisir" type="button" title="Choisir les transporteurs à imprimer">
+          <button class="btn btn-secondary btn-lg" id="imp-choisir" type="button" disabled title="Choisir les transporteurs à imprimer">
             <svg class="icon"><use href="#i-layers"/></svg>
             <span>Choisir</span>
           </button>
-          <button class="btn btn-primary btn-lg" id="imp-all" type="button">
+          <button class="btn btn-primary btn-lg" id="imp-all" type="button" disabled>
             <svg class="icon"><use href="#i-printer"/></svg>
             <span>Tout imprimer</span>
             <span class="btn-count" id="imp-all-count"></span>
@@ -401,7 +401,7 @@
         <article class="card metric metric-feature" id="best-day-card">
           <span class="eyebrow">Meilleure journée</span>
           <span class="metric-value" id="stat-bestday-value">—</span>
-          <span class="metric-sub" id="stat-bestday-sub">Pas encore de données</span>
+          <span class="metric-sub" id="stat-bestday-sub">—</span>
         </article>
         <article class="card metric">
           <span class="eyebrow">Moyenne par jour</span>
@@ -643,8 +643,8 @@
           <h1>Mode locker</h1>
           <p class="page-sub" id="special-count">—</p>
         </div>
-        <button class="btn btn-primary btn-lg page-cta" id="special-start" type="button">
-          <svg class="icon"><use href="#i-key"/></svg><span>Commencer au #1</span>
+        <button class="btn btn-primary btn-lg page-cta" id="special-start" type="button" disabled>
+          <svg class="icon"><use href="#i-key"/></svg><span>Commencer</span>
         </button>
       </header>
 
@@ -970,7 +970,7 @@
           <div class="cat-incorrect"><b id="campagne-n-incorrects">0</b><span>numéros incorrects</span></div>
           <div class="cat-bloque"><b id="campagne-n-bloques">0</b><span>bloqués</span></div>
           <div class="cat-a_verifier"><b id="campagne-n-erreurs">0</b><span>erreurs techniques</span></div>
-          <div class="cat-bloque"><b id="campagne-n-aConstater">0</b><span>à constater (UPS)</span></div>
+          <div class="cat-bloque"><b id="campagne-n-aConstater">0</b><span>UPS à constater</span></div>
         </div>
         <div class="campagne-transporteurs" id="campagne-transporteurs"></div>
       </article>
@@ -978,27 +978,27 @@
       <div class="depots-compteurs">
         <button class="card metric depot-metric cat-confirme" data-depots-filtre="confirme" type="button">
           <span class="eyebrow">Postés confirmés</span>
-          <span class="metric-value" id="depots-n-confirme">0</span>
+          <span class="metric-value" id="depots-n-confirme">—</span>
           <span class="metric-sub" id="depots-n-confirme-sous">sortis de la liste, gardés dans l'historique</span>
         </button>
         <button class="card metric depot-metric cat-non_confirme" data-depots-filtre="non_confirme" type="button">
           <span class="eyebrow">Pas encore scannés</span>
-          <span class="metric-value" id="depots-n-non_confirme">0</span>
+          <span class="metric-value" id="depots-n-non_confirme">—</span>
           <span class="metric-sub" id="depots-n-hors-delai">étiquette seule, pas de prise en charge</span>
         </button>
         <button class="card metric depot-metric cat-a_verifier" data-depots-filtre="a_verifier" type="button">
           <span class="eyebrow">À vérifier</span>
-          <span class="metric-value" id="depots-n-a_verifier">0</span>
+          <span class="metric-value" id="depots-n-a_verifier">—</span>
           <span class="metric-sub" id="depots-n-a-verifier-sous">statut illisible ou en échec répété</span>
         </button>
         <button class="card metric depot-metric cat-incorrect" data-depots-filtre="incorrect" type="button">
           <span class="eyebrow">Numéros incorrects</span>
-          <span class="metric-value" id="depots-n-incorrect">0</span>
+          <span class="metric-value" id="depots-n-incorrect">—</span>
           <span class="metric-sub" id="depots-n-incorrect-sous">refusés ou inconnus du transporteur</span>
         </button>
         <button class="card metric depot-metric cat-bloque" data-depots-filtre="bloque" type="button">
           <span class="eyebrow">Vérif. bloquées</span>
-          <span class="metric-value" id="depots-n-bloque">0</span>
+          <span class="metric-value" id="depots-n-bloque">—</span>
           <span class="metric-sub" id="depots-n-a-constater">site protégé, en pause ou à la main</span>
         </button>
       </div>

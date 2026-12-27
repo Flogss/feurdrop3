@@ -128,6 +128,8 @@ async function bdxChargeEtat() {
     const enFond = e.indexation?.active && e.indexation.restants > 0;
     $("bdx-etat").classList.toggle("is-actif", Boolean(enFond));
     $("bdx-etat").title = enFond ? `Lecture en fond : encore ${e.indexation.restants} étiquette(s) récente(s)` : `Étiquettes des ${e.indexation?.jours || 45} derniers jours lues en fond ; les plus anciennes, à la première ouverture`;
+    // une liste restee en panne se recharge des que le serveur repond
+    if (document.querySelector("#bdx-liste > .is-erreur")) bdxChargeListe();
   } catch {
     /* l'etat n'est qu'indicatif */
   }
@@ -215,6 +217,7 @@ async function bdxChargeListe({ suite = false } = {}) {
     bdxRendListe();
   } catch (err) {
     if (jeton !== bdx.jetonListe) return;
+    if (suite) throw err; // la liste deja chargee reste, le bouton dit pourquoi
     $("bdx-liste").innerHTML = `<li class="bdx-liste-vide is-erreur">${escapeHtml(err.message)}</li>`;
   }
 }
@@ -294,6 +297,12 @@ async function bdxInstalleFichier(c, fichier) {
   }
 }
 
+// Colonnes empilees (tablette, telephone) : la visionneuse est sous la liste,
+// on l'amene a l'ecran.
+function bdxMontreVisionneuse() {
+  if (innerWidth < 1100) $("bdx-visionneuse").scrollIntoView({ block: "start", behavior: prefersReducedMotion ? "auto" : "smooth" });
+}
+
 /** Ouvre une etiquette ; `page`, `codeId` : la ou aller, le code a montrer. */
 async function bdxOuvre(id, { page = null, codeId = null, recherche = null, resume = null } = {}) {
   const jeton = ++bdx.jeton;
@@ -317,6 +326,7 @@ async function bdxOuvre(id, { page = null, codeId = null, recherche = null, resu
   bdxCacheBulle();
   bdxMessage("Ouverture de l'étiquette…", "chargement");
   bdxRendPanneau();
+  bdxMontreVisionneuse();
 
   let detail;
   try {
@@ -807,10 +817,16 @@ function bdxItemCode(code, i, plusieursPages) {
 
 // --- La recherche (onglet Recherche / modifications) ------------------------------------
 
-function bdxSurligne(norme, debut, fin) {
-  const n = String(norme || "");
-  if (!(fin > debut)) return escapeHtml(n);
-  return `${escapeHtml(n.slice(0, debut))}<mark>${escapeHtml(n.slice(debut, fin))}</mark>${escapeHtml(n.slice(fin))}`;
+// La valeur telle qu'elle est ecrite, la partie trouvee en evidence : `debut`
+// et `fin` ne comptent que ses lettres et ses chiffres.
+function bdxSurligne({ valeur, norme, debut, fin }) {
+  const places = [...String(valeur || "").matchAll(/[A-Za-z0-9]/g)].map((m) => m.index);
+  const fidele = places.length === String(norme || "").length;
+  const n = fidele ? valeur : String(norme || "");
+  if (!(fin > debut)) return escapeHtml(bdxValeur(n));
+  const a = fidele ? places[debut] : debut;
+  const b = fidele ? places[fin - 1] + 1 : fin;
+  return `${escapeHtml(bdxValeur(n.slice(0, a)))}<mark>${escapeHtml(bdxValeur(n.slice(a, b)))}</mark>${escapeHtml(bdxValeur(n.slice(b)))}`;
 }
 
 function bdxRendResultats(r) {
@@ -844,7 +860,7 @@ function bdxRendResultats(r) {
               .map(
                 (m) => `<span class="bdx-res-code">
                 <span class="bdx-res-source">${m.source === "code" ? `${escapeHtml(m.nomFormat)}${m.page ? ` · p. ${m.page}` : ""}` : "Nom du fichier"}</span>
-                <span class="bdx-res-valeur">${bdxSurligne(m.norme, m.debut, m.fin)}</span>
+                <span class="bdx-res-valeur">${bdxSurligne(m)}</span>
               </span>`
               )
               .join("")}
@@ -1035,6 +1051,7 @@ $("bdx-panneau").addEventListener("click", async (e) => {
     if (!code) return;
     if (code.page !== bdx.courant.page) await bdxAllerPage(code.page);
     bdxChoisit(code.id, { montre: true });
+    bdxMontreVisionneuse();
     const zone = document.querySelector(`.bdx-zone[data-code="${code.id}"]`);
     if (zone) rejoue(zone, "is-flash", 900);
     return;
@@ -1490,7 +1507,8 @@ function bdxDemarre() {
   bdxReprendFiltres();
   bdxMesureHaut();
   bdxChargeEtat();
-  bdxChargeListe();
+  // la liste chargee pousse la visionneuse plus bas : on y revient
+  bdxChargeListe().then(() => bdx.courant && bdxMontreVisionneuse());
   setInterval(() => {
     if (!document.hidden) bdxChargeEtat();
   }, 15000);

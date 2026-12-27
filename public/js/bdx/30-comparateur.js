@@ -181,7 +181,7 @@ function largeurAjustee(pa, pb) {
   const l = scene.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const h = scene.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const ratio = Math.max(pa.H / pa.W, pb.H / pb.W);
-  return Math.max(160, Math.min(l, h / ratio));
+  return Math.max(120, Math.min(l, h / ratio));
 }
 
 // Chaque rendu dans un canvas NEUF, pose seulement s'il est encore le plus
@@ -307,7 +307,7 @@ function rendDifferences() {
   const cc = compte(d.codes);
   const ct = compte(d.textes);
   const changes = d.codes.filter((r) => r.statut !== "identique").length + d.textes.filter((r) => r.statut !== "identique").length;
-  $("cmp-resume").textContent = changes ? `${pluriel(changes, "différence")} · ${(cmp.part * 100).toFixed(1).replace(".", ",")} % des pixels changent` : "Aucune différence de code ni de texte";
+  $("cmp-resume").textContent = changes ? `${pluriel(changes, "différence")} · ${(cmp.part * 100).toFixed(1).replace(".", ",")} % des pixels` : "Aucune différence de code ni de texte";
   const ligneCode = (r, i) => `
     <li class="cmp-diff is-${r.statut}" data-diff="code${i}">
       <span class="cmp-diff-statut">${STATUTS[r.statut]}</span>

@@ -348,6 +348,9 @@ function startLiveWatch() {
   clearInterval(live.timer);
   clearTimeout(live.fin);
   live.fin = null;
+  // pas d'elan vers le total de la verification d'avant
+  live.target = live.shown;
+  $("suivi-counter").textContent = entier(live.shown);
   live.timer = setInterval(pollLive, 700);
   pollLive();
   tickCounter();
@@ -374,6 +377,12 @@ async function pollLive() {
 
   const job = data.job;
   live.target = job.checked;
+  // une liste en attente a pris la suite : le compteur repart avec elle
+  // (il restait bloque sur le total de la precedente)
+  if (live.shown > live.target) {
+    live.shown = live.target;
+    $("suivi-counter").textContent = entier(live.shown);
+  }
   live.since = data.seq ?? live.since;
 
   $("suivi-live-source").textContent = job.source + (data.queued > 0 ? ` · ${data.queued} en attente` : "");
@@ -386,7 +395,7 @@ async function pollLive() {
   // `running` est a la racine de la reponse, pas dans `job`
   const eta = job.eta !== null ? ` · reste ~${suiviDuration(job.eta)}` : "";
   $("suivi-live-sub").textContent = data.running
-    ? `${job.rate} /s · ${suiviDuration(job.elapsed)} écoulées${eta}`
+    ? `${String(job.rate).replace(".", ",")} /s · ${suiviDuration(job.elapsed)} écoulées${eta}`
     : job.fatalError
       ? `Erreur : ${job.fatalError}`
       : job.cancelled

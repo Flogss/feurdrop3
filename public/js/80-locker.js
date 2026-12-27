@@ -30,7 +30,9 @@ async function loadSpecial() {
   let paires;
   try {
     ({ paires } = await fetchJSON("/api/special/paires"));
+    delete liste.dataset.etat;
   } catch (err) {
+    liste.dataset.etat = "erreur";
     liste.innerHTML = vide("alert", "Liste indisponible", escapeHtml(err.message));
     return;
   }
@@ -69,7 +71,7 @@ async function loadSpecial() {
       const etat = manque
         ? `<span class="sp-state ko">${manque}</span>`
         : p.lot
-          ? `<span class="sp-state">À scanner</span>`
+          ? ""
           : p.seul
           ? `<span class="sp-state">Code seul</span>`
           : p.colis?.printed
@@ -82,7 +84,7 @@ async function loadSpecial() {
             ? `<img class="sp-thumb" loading="lazy" src="/api/special/code/${p.id}" alt="Code #${p.numero}" />`
             : `<span class="sp-thumb sp-thumb-vide">${ico("key")}</span>`
         }
-        <span class="sp-name">${escapeHtml(p.lot || p.colis?.fileName || (p.seul ? "Sans colis" : "PDF pas encore arrivé"))}</span>
+        <span class="sp-name">${escapeHtml(p.lot || p.colis?.fileName || (p.seul ? "Sans colis" : "PDF pas arrivé"))}</span>
         <span class="sp-sub">${escapeHtml(p.sender || "")}</span>
       </button>`;
     })
@@ -146,6 +148,9 @@ function ajusteCode() {
 }
 
 $("locker-img").addEventListener("load", () => {
+  // le code d'avant finit de charger, on est deja sur un colis sans code : son
+  // message reste (l'ecran devenait tout blanc)
+  if (!lockerPaires[lockerIndex]?.code) return;
   $("locker-missing").hidden = true;
   ajusteCode();
 });

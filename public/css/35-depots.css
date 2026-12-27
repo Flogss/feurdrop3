@@ -166,8 +166,9 @@
 .depots-entete { display: none; }
 .depots-lignes { display: flex; flex-direction: column; }
 
+/* (pas de --cat ici : la classe cat-… de la ligne, plus haut, l'aurait perdu --
+   toutes les lignes etaient bleues) */
 .depot-ligne {
-  --cat: var(--info-rgb);
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -235,13 +236,13 @@
   white-space: nowrap;
 }
 .depot-numero:focus-visible { outline: 2px solid rgb(var(--violet-400) / 0.9); outline-offset: 3px; border-radius: 4px; }
-/* telephone : le verdict prend la droite de la ligne et coupait le numero
-   (« JJD014600010000… ») -- c'est pourtant ce qu'on cherche a lire. Il passe
-   a la ligne plutot que d'etre tronque. */
+/* un numero trop long passe a la ligne plutot que d'etre tronque : c'est ce
+   qu'on cherche a lire */
 @media (max-width: 520px) {
-  .depot-numero { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; font-size: 13.5px; }
+  .depot-numero { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; font-size: 14px; }
 }
 .depot-sous {
+  max-width: 100%;
   font-size: 12.5px;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
@@ -256,6 +257,35 @@
 .depot-evenement-texte:empty { display: none; }
 /* une explication (« En attente de lecture… ») se lit sur deux lignes */
 .depot-evenement .depot-sous { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
+/* Telephone et tablette : une fiche. Le numero et le verdict ont la premiere
+   rangee, tout le reste la largeur entiere (« hors délai · … » elargissait la
+   colonne de droite : le numero se coupait en cinq morceaux). */
+@media (max-width: 959px) {
+  .depot-ligne {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "numero badge"
+      "qui qui"
+      "statut statut"
+      "evenement evenement"
+      "interne actions"
+      "verifie actions";
+    gap: 3px 12px;
+  }
+  .depot-colis, .depot-verdict { display: contents; }
+  .depot-numero { grid-area: numero; align-self: center; }
+  .depot-colis .depot-sous { grid-area: qui; }
+  .depot-ligne .depot-badge { grid-area: badge; }
+  .depot-verdict .depot-redrop { grid-area: qui; justify-self: end; margin: 0; }
+  .depot-colis:has(+ .depot-interne + .depot-verdict .depot-redrop) .depot-sous { grid-column: 1; }
+  .depot-verdict .depot-sous { grid-area: statut; text-align: left; }
+  .depot-evenement { margin: 3px 0 5px; }
+  .depot-evenement-texte { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; text-wrap: pretty; }
+  .depot-verifie { text-align: left; }
+  /* sous le verdict (large) la premiere colonne est etroite : ces deux-la ne
+     s'arretent que devant les boutons */
+  .depot-interne, .depot-verifie { grid-column: 1 / -1; padding-right: 84px; }
+}
 .depot-erreur { display: inline-flex; align-items: center; gap: 3px; color: var(--danger); }
 .depot-erreur .icon { width: 12px; height: 12px; }
 
@@ -390,7 +420,7 @@
   .depots-compteurs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .depots-entete,
   .depot-ligne {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(0, 1.8fr) minmax(0, 0.8fr) 76px;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1.3fr) minmax(0, 2.2fr) minmax(0, 0.75fr) 76px;
     grid-template-areas: "colis interne verdict evenement verifie actions";
   }
   .depots-entete {
@@ -410,6 +440,10 @@
   .depot-verdict { align-items: flex-start; text-align: left; }
   .depot-interne { flex-direction: column; align-items: flex-start; gap: 3px; }
   .depot-verifie { text-align: left; }
+  .depot-verifie .depot-sous { white-space: normal; }
+  .depot-mot { display: none; } /* la colonne s'appelle deja « Vérifié » */
+  /* l'historique n'a rien dans « Vérifié » : la preuve prend la place */
+  .depot-ligne.is-histo .depot-evenement { grid-column-end: span 2; }
   .depot-actions { margin: 0; }
 }
 
@@ -468,6 +502,7 @@
 }
 @keyframes campagne-lueur { from { background-position: 150% 0; } to { background-position: -100% 0; } }
 .campagne-tete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
+.campagne-titres { flex: 1 1 150px; }
 .campagne-titres h2 { font: 660 16px/1.25 var(--font-display); letter-spacing: -0.015em; }
 .campagne-sous { margin-top: 4px; font-size: 13.5px; color: var(--text-2); line-height: 1.4; }
 .campagne-boutons { display: flex; gap: 6px; align-items: center; }
@@ -500,9 +535,10 @@
   animation: campagne-reflet 1.6s ease-in-out infinite;
 }
 @keyframes campagne-reflet { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+/* trois rangees qui ont un sens : l'avancee, les resultats, ce qui coince */
 .campagne-chiffres {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .campagne-chiffres > div {
@@ -517,7 +553,7 @@
 }
 .campagne-chiffres b { font: 700 20px/1.1 var(--font-display); font-variant-numeric: tabular-nums; color: rgb(var(--cat, 255 255 255)); }
 .campagne-chiffres span { font-size: 12px; color: var(--text-2); }
-.campagne-chiffres > .is-zero { opacity: 0.45; }
+.campagne-chiffres > .is-zero { opacity: 0.62; }
 .campagne-transporteurs { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 .campagne-ligne {
   position: relative;
@@ -533,7 +569,7 @@
 }
 .campagne-methode { color: var(--text-3); font-size: 12px; }
 .campagne-detail { font-variant-numeric: tabular-nums; color: var(--text-2); }
-.campagne-message { grid-column: 1 / -1; color: rgb(var(--violet-300)); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.campagne-message { grid-column: 1 / -1; color: rgb(var(--violet-300)); font-size: 12px; text-wrap: pretty; }
 .campagne-ligne.is-bloque { box-shadow: inset 2px 0 0 rgb(var(--violet-300)); }
 .campagne-mini {
   --p: 0;
@@ -561,7 +597,7 @@
   vertical-align: 1px;
 }
 @keyframes pulse-point { 50% { opacity: 0.35; transform: scale(0.7); } }
-@media (max-width: 639px) { .campagne-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .campagne-chiffres > div { padding: 10px 8px 10px 10px; } }
 .depot-detail-suite dd .depot-sous { color: var(--text-3); }
 
 /* --- Le Mac (lecture des pages officielles) ------------------------------------------ */

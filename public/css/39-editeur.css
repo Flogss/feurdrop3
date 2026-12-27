@@ -21,7 +21,7 @@
 .ed-sauvegarde { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .ed-sauvegarde-point { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
 .ed-sauvegarde.is-ok .ed-sauvegarde-point { background: rgb(var(--c-chrono)); box-shadow: 0 0 8px rgb(var(--c-chrono) / 0.8); }
-.ed-sauvegarde.is-sale .ed-sauvegarde-point, .ed-sauvegarde.is-encours .ed-sauvegarde-point { background: rgb(var(--violet-300)); animation: ping 1.2s var(--ease-out) infinite; }
+.ed-sauvegarde.is-sale .ed-sauvegarde-point, .ed-sauvegarde.is-encours .ed-sauvegarde-point { background: rgb(var(--violet-300)); animation: pulse-point 1.2s ease-in-out infinite; }
 .ed-sauvegarde.is-erreur { color: var(--warn); }
 .ed-sauvegarde.is-erreur .ed-sauvegarde-point { background: var(--warn); }
 
@@ -161,7 +161,7 @@
 .ed-champ-couleur input { padding: 3px; height: 34px; cursor: pointer; }
 .ed-alignement { align-self: flex-start; }
 .ed-ligne-boutons { display: flex; flex-wrap: wrap; gap: 6px; }
-.ed-aligner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ed-aligner { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ed-petit { height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); background: rgb(255 255 255 / 0.04); color: var(--text-2); font: 600 12px/1 var(--font-sans); transition: background-color var(--t-2), color var(--t-2), transform var(--t-3) var(--ease-spring); }
 @media (hover: hover) { .ed-petit:hover { background: rgb(255 255 255 / 0.08); color: var(--text); } }
 .ed-petit:active { transform: scale(0.95); }
@@ -177,10 +177,16 @@
 .ed-calque-ligne.is-on { border-color: rgb(var(--violet-300) / 0.5); background: rgb(var(--accent-rgb) / 0.14); }
 .ed-calque-type { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: rgb(255 255 255 / 0.06); font: 700 11px/1 var(--font-mono); color: var(--text-2); }
 .ed-calque-nom { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ed-calque-nom em { font-style: normal; font-size: 11px; color: var(--warn); }
+.ed-calque-nom em { font-style: normal; font-size: 11px; color: var(--text-3); }
+.ed-calque-nom em.is-modifie { color: rgb(var(--violet-200)); }
 .ed-calque-ligne .bdx-outil { width: 28px; height: 28px; }
 .ed-calque-ligne [data-calque-action="monter"] .icon { transform: rotate(180deg); }
 .ed-calque-ligne .bdx-outil.is-on { color: rgb(var(--violet-200)); }
+/* a la souris, les actions attendent le survol (ou le clavier) : la place revient au nom */
+@media (hover: hover) {
+  .ed-calque-ligne:not(:hover, :focus-within) :is(.ed-calque-ordre, .bdx-outil:not(.is-on)) { width: 0; overflow: hidden; opacity: 0; }
+}
+@media (pointer: coarse) { .ed-tuile kbd { display: none; } }
 .ed-histo-etape { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text-2); text-align: left; font-size: 12.5px; }
 @media (hover: hover) { .ed-histo-etape:hover { background: rgb(255 255 255 / 0.04); } }
 .ed-histo-etape.is-on { border-color: rgb(var(--violet-300) / 0.45); background: rgb(var(--accent-rgb) / 0.14); color: var(--text); }
@@ -446,16 +452,27 @@
 .ed-bloc.ed-ligne-boutons .ed-petit { padding: 0 4px; }
 .ed-bloc.ed-ligne-boutons .is-danger { grid-column: span 2; }
 .ed-bloc .ed-ligne-boutons { display: flex; flex-wrap: wrap; flex-direction: row; gap: 6px; }
+.ed-bloc .ed-ligne-boutons .ed-petit { flex: 1 1 auto; }
 .ed-calque-ligne { padding: 6px 6px 6px 8px; border-radius: 10px; }
 
 @media (max-width: 1240px) {
   .ed-espace { --ed-gauche: 220px; --ed-droite: 286px; }
-  .ed-haut .ed-sauvegarde { display: none; }
+  /* plus de place dans la barre : l'etat de l'enregistrement flotte juste dessous (il avait disparu) */
+  .ed-haut .ed-sauvegarde {
+    position: absolute; top: calc(100% + 8px); left: 0; right: 0; width: max-content; max-width: calc(100% - 32px); margin: 0 auto;
+    padding: 5px 11px; border-radius: 999px; background: rgb(28 25 38 / 0.9); border: 1px solid rgb(255 255 255 / 0.1);
+  }
+  .ed-haut .ed-sauvegarde:not(.is-ok, .is-sale, .is-encours, .is-erreur), .ed-haut:has(+ .ed-bandeau:not([hidden])) .ed-sauvegarde { display: none; }
+  #ed-sauvegarde-texte { overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 760px) {
   .page-editeur { height: auto; overflow: auto; }
   .ed-haut .ed-titres { max-width: none; }
   .atelier-droite { flex-shrink: 1; flex-wrap: wrap; }
+  .ed-haut .atelier-droite { flex: 1 1 100%; }
+  #ed-exporter { flex: 1; justify-content: center; }
+  /* sous la barre, pas sur ses boutons */
+  .ed-bandeau { position: relative; top: auto; left: auto; transform: none; width: auto; margin: 10px 12px 0; }
   /* l'etiquette d'abord, puis les proprietes, puis les calques : les calques
      prenaient la grande ligne et l'etiquette n'avait plus de hauteur */
   .ed-espace, .is-gauche-cache .ed-espace, .is-panneau-cache .ed-espace { grid-template-columns: minmax(0, 1fr); grid-template-rows: 70dvh; }
@@ -464,7 +481,7 @@
   .ed-cote { grid-area: 3 / 1; border-right: 0; }
   .ed-cote, .ed-panneau { border-top: 1px solid rgb(255 255 255 / 0.07); }
   .is-gauche-cache .ed-cote, .is-panneau-cache .ed-panneau, .ed-poignee-cote { display: none; }
-  .ed-scene { padding: 24px 20px 140px; }
+  .ed-scene { padding: 44px 20px 140px; }
   .ed-outils { top: auto; bottom: 74px; left: 50%; transform: translateX(-50%); flex-direction: row; max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
   .ed-outil { flex-shrink: 0; }
   .ed-outils-sep { flex-shrink: 0; width: 1px; height: 22px; margin: auto 4px; }
@@ -507,6 +524,8 @@
 .cmp-vues[data-mode="rideau"] .cmp-vue[data-cote="b"] .cmp-vue-tete { visibility: hidden; }
 .cmp-vues[data-mode="rideau"] .cmp-vue[data-cote="b"] .cmp-scene { overflow: hidden; }
 .cmp-vues[data-mode="rideau"] .cmp-pixels { display: none; }
+/* deux boutons qui n'y ont aucun effet */
+.cmp-vues:not([data-mode="cote"]) :is(#cmp-sync, #cmp-pixels) { display: none; }
 .cmp-vues.is-difference .cmp-vue[data-cote="b"] .cmp-feuille { mix-blend-mode: difference; opacity: 1 !important; }
 .cmp-vues.is-difference .cmp-zones { display: none; }
 .cmp-vues.sans-reperes .cmp-zones { display: none; }
@@ -556,15 +575,27 @@
 }
 /* telephone : les modes et la pilule tiennent dans l'ecran */
 @media (max-width: 760px) {
-  .page-comparateur { height: 100dvh; overflow: hidden; }
+  /* la page defile : les deux etiquettes entieres, puis leurs differences */
+  .cmp-espace, .is-sans-diff .cmp-espace { grid-template-rows: max(360px, 52dvh) auto; }
+  .cmp-panneau { max-height: none; }
+  .cmp-scene { padding: 14px 10px 66px; }
+  .cmp-vues[data-mode="superpose"] .cmp-scene { padding-bottom: 104px; }
+  .cmp-vue-role { display: none; }
   .page-comparateur .atelier-droite { width: 100%; }
   .page-comparateur .ed-haut .cmp-modes { flex: 1; }
   .page-comparateur .ed-haut .cmp-modes .seg { flex: 1; justify-content: center; padding: 0 6px; }
   .page-comparateur .ed-haut .cmp-modes .seg .icon, .cmp-pilule .cmp-bascule .icon + span { display: none; }
-  .cmp-pilule { bottom: 10px; max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
+  .cmp-pilule { left: 0; right: 0; bottom: 10px; width: max-content; max-width: calc(100% - 16px); margin: 0 auto; transform: none; overflow-x: auto; scrollbar-width: none; }
+  /* superposition : la transparence sur sa propre ligne, jamais hors de l'ecran */
+  .cmp-vues[data-mode="superpose"] .cmp-pilule { flex-wrap: wrap; justify-content: center; }
+  .cmp-vues[data-mode="superpose"] .cmp-superpose-seul { margin: 0; padding: 0; border: 0; }
   .cmp-pilule-groupe { flex-shrink: 0; }
   .cmp-pilule .cmp-opacite input { width: 96px; }
-  .cmp-pile { padding: 8px 12px; }
+  .cmp-pile { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
+  .cmp-etiquettes, .cmp-ajout { flex: 1 1 100%; min-width: 0; max-width: none; }
+  .cmp-etiquette { flex: 1 0 calc(50% - 4px); min-width: 0; max-width: 100%; }
+  .cmp-etiquette-corps { flex: 1; min-width: 0; }
+  .cmp-etiquette-corps span:last-child { min-width: 0; }
 }
 /* l'iPhone agrandit toute la page des qu'un champ sous 16 px est touche */
 @media (pointer: coarse) {
