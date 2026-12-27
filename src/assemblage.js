@@ -6,9 +6,10 @@ const crypto = require("crypto");
 // partie de l'interface, mais le navigateur continue de recevoir UN script
 // (/app.js) et UNE feuille de style (/styles.css), exactement comme avant :
 // les morceaux sont mis bout a bout, dans l'ordre ci-dessous, sans rien y
-// ajouter. Le resultat est identique, octet pour octet, a ce que serait le
-// fichier unique -- memes declarations partagees, meme ordre de cascade CSS,
-// une seule requete chacun. Pas d'etape de construction a lancer.
+// ajouter -- memes declarations partagees, meme ordre de cascade CSS, une
+// seule requete chacun. Pas d'etape de construction a lancer. Deux retouches
+// seulement : les commentaires restent ici (voir sansCommentaires), et la
+// ponctuation francaise des scripts (voir insecables).
 //
 // Ajouter un fichier : l'inscrire ici, a sa place dans l'ordre.
 
@@ -51,6 +52,11 @@ const PAQUETS = {
     type: "application/javascript; charset=UTF-8",
     morceaux: ["js/bdx/00-outils.js", "js/bdx/30-comparateur.js"],
   },
+  // l'espace des expediteurs : un fichier chacun, ici pour ces deux retouches
+  "portail.js": { type: "application/javascript; charset=UTF-8", morceaux: ["portail.js"] },
+  "portail-stats.js": { type: "application/javascript; charset=UTF-8", morceaux: ["portail-stats.js"] },
+  "portail-recherche.js": { type: "application/javascript; charset=UTF-8", morceaux: ["portail-recherche.js"] },
+  "portail.css": { type: "text/css; charset=UTF-8", morceaux: ["portail.css"] },
   "styles.css": {
     type: "text/css; charset=UTF-8",
     morceaux: [
@@ -69,6 +75,19 @@ const PAQUETS = {
   },
 };
 
+// L'espace devant « : ; ! ? » € % kg, et apres « , ne se coupe jamais : sinon
+// le signe part seul au debut de la ligne suivante, surtout sur un telephone.
+// Fait ici une fois pour tous les textes ; dans le code lui-meme, une espace
+// insecable vaut une espace ordinaire.
+const insecables = (js) =>
+  js.replace(/(?<=[\p{L}\d»)}%€]) (?=[:;!?»](?:[\s<"'`,.)]|\$\{|$)|€|%(?![\p{L}\d])|kg\b)|(?<=«) /gmu, "\u00a0");
+
+// Les notes de travail ne partent pas chez le visiteur : c'est un quart du
+// poids a telecharger, et rien a lire pour un curieux. Dans un script, seules
+// les lignes entieres de commentaire s'en vont (le test compare le reste mot
+// a mot avec nos fichiers).
+const sansCommentaires = (nom, texte) => (nom.endsWith(".js") ? texte.replace(/^[ \t]*\/\/.*\n/gm, "") : texte.replace(/\/\*[^]*?\*\/\n?/g, ""));
+
 // Gardes en memoire, refaits si un morceau change sur le disque (en
 // developpement, une modification se voit au rechargement suivant).
 const cache = new Map(); // nom -> { signature, contenu, etag }
@@ -85,7 +104,8 @@ function paquet(nom) {
   const sig = signature(chemins);
   const deja = cache.get(nom);
   if (deja && deja.signature === sig) return deja;
-  const contenu = Buffer.concat(chemins.map((c) => fs.readFileSync(c)));
+  const lus = sansCommentaires(nom, chemins.map((c) => fs.readFileSync(c, "utf8")).join(""));
+  const contenu = Buffer.from(nom.endsWith(".js") ? insecables(lus) : lus);
   const etag = `"${crypto.createHash("sha1").update(contenu).digest("base64url")}"`;
   const pret = { signature: sig, contenu, etag, type: def.type };
   cache.set(nom, pret);
@@ -99,7 +119,7 @@ function contenuPublic(nom) {
 
 // Middleware Express : sert /app.js et /styles.css (revalides a chaque
 // chargement, 304 tant qu'ils n'ont pas change -- comme express.static).
-// `seulement` : les paquets servis (le portail n'a besoin que des styles).
+// `seulement` : les paquets servis.
 function servirPaquets({ seulement = Object.keys(PAQUETS) } = {}) {
   return (req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();

@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const { db, getColisById } = require("../db");
 const { suiviDuColis, trouveSuivi, TRANSPORTEURS } = require("../suiviColis");
 const { carrierLabel } = require("../carrier");
-const { avecReessais } = require("../throttle");
+const { avecReessais, erreurPassagere } = require("../throttle");
 const { compare } = require("../../public/portail-recherche");
 const base = require("./base");
 const { analyseFichier, VERSION_ANALYSE } = require("./analyse");
@@ -37,6 +37,13 @@ function rangeEnCache(fileId, entree) {
   }
 }
 
+// Ce qui empeche Telegram de donner un fichier, en clair : la page l'affiche.
+function raisonTelegram(err) {
+  if (erreurPassagere(err)) return "Telegram ne répond pas, réessaie dans un instant";
+  if (/too big/i.test(err.message)) return "fichier trop lourd pour le bot Telegram (20 Mo au plus)";
+  return /^ETELEGRAM: 400/.test(err.message) ? "fichier introuvable sur Telegram" : err.message;
+}
+
 /** { octets, empreinte, type } d'un fichier Telegram (cache memoire 10 min). */
 async function telecharge(fileId) {
   const deja = cache.get(fileId);
@@ -47,7 +54,7 @@ async function telecharge(fileId) {
   if (telechargements.has(fileId)) return telechargements.get(fileId);
   const promesse = (async () => {
     const bot = require("../bot").getBot();
-    if (!bot) throw new Error("le bot Telegram n'est pas démarré : fichier inaccessible");
+    if (!bot) throw new Error("le bot Telegram n'est pas démarré");
     const octets = await avecReessais(
       async () => {
         const lien = await bot.getFileLink(fileId);
@@ -60,7 +67,9 @@ async function telecharge(fileId) {
         return new Uint8Array(await res.arrayBuffer());
       },
       { essais: 3 }
-    );
+    ).catch((err) => {
+      throw new Error(raisonTelegram(err));
+    });
     const entree = {
       octets,
       empreinte: crypto.createHash("sha256").update(octets).digest("hex"),

@@ -67,7 +67,7 @@
   white-space: nowrap;
   transition: color var(--t-3);
 }
-.card-actions { display: flex; gap: 6px; }
+.card-actions { display: flex; gap: 6px; margin-left: auto; }
 
 .eyebrow {
   font: 600 11px/1 var(--font-mono);
@@ -143,7 +143,7 @@
 .btn > :not(.ripple) { position: relative; z-index: 1; }
 .btn .icon { width: 18px; height: 18px; }
 .btn:active:not(:disabled) { transform: scale(0.95); transition-duration: 70ms; }
-.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.btn:disabled:not([aria-busy="true"]) { opacity: 0.45; cursor: not-allowed; }
 
 .btn-primary {
   --spin: #fff;
@@ -172,6 +172,17 @@
 .btn-primary.btn-lg::before { animation: reflet-bouton 5.5s var(--ease-in-out) 2.2s 2; }
 @keyframes reflet-bouton { 0%, 72% { transform: translateX(-130%); } 92%, 100% { transform: translateX(130%); } }
 
+/* rien a faire pour l'instant : une dalle eteinte, plutot qu'un violet delave
+   qui attirait encore l'oeil */
+.btn-primary:disabled:not([aria-busy="true"]) {
+  opacity: 1;
+  background: rgb(255 255 255 / 0.05);
+  color: var(--text-3);
+  text-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.btn-primary:disabled:not([aria-busy="true"])::before { content: none; }
+
 .btn-secondary { background: rgb(255 255 255 / 0.05); border-color: var(--line-2); }
 .btn-ghost { background: transparent; color: var(--text-2); }
 .btn-tinted {
@@ -191,6 +202,7 @@
 .btn-lg .icon { width: 20px; height: 20px; }
 .btn-sm { --h: 34px; padding: 0 12px; border-radius: var(--r-sm); font-size: 13px; gap: 6px; }
 .btn-sm .icon { width: 16px; height: 16px; }
+@media (pointer: coarse) { .btn-sm { --h: 38px; } }
 .btn-icon { width: var(--h); padding: 0; }
 .btn-block { width: 100%; }
 
@@ -428,9 +440,12 @@ input[type="number"].field::-webkit-outer-spin-button { -webkit-appearance: none
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  /* un nom long passe sur une deuxieme ligne avant d'etre coupe */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .lrow-sub {
   font-size: 13px;

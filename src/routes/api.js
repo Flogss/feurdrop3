@@ -141,6 +141,8 @@ router.get("/stats", (req, res) => {
       `SELECT sender_name,
               SUM(CASE WHEN ${pendingInScope} THEN 1 ELSE 0 END) AS pending_count,
               ROUND(SUM(CASE WHEN ${pendingInScope} THEN price ELSE 0 END), 2) AS pending_value,
+              -- les seuls que le bouton « − » peut retirer (voir quickRemoveColis)
+              SUM(CASE WHEN status = 'pending' AND file_id IS NULL THEN 1 ELSE 0 END) AS manual_count,
               SUM(CASE WHEN status = 'dropped' THEN 1 ELSE 0 END) AS dropped_count,
               ROUND(SUM(CASE WHEN status = 'dropped' THEN price ELSE 0 END), 2) AS dropped_value
        FROM colis GROUP BY sender_name ORDER BY pending_count DESC`

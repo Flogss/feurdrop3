@@ -147,3 +147,27 @@ Essai réel du 20/10 (soir) : 60 vrais numéros Mondial Relay de ton serveur (re
 | M04 | Mineure | Serveur | Impression | Le PDF d'une fournée restait en mémoire jusqu'à la fournée suivante | corrigé (expire au bout de 15 min) |
 
 Facturation de la période (API Railway, 27/09 → 22/10) : feurdrop3 8 378 GB-min (1,94 $), Bot_tlg_stats 5 046 (1,17 $, autre dépôt), discord-nitro 3 847 (0,89 $), snap-fm 1 705 (0,39 $), presence-discord 1 444 (0,33 $), suivi-colis 1 261 (0,29 $), boxerais 646 (0,15 $). Effet réel à mesurer après déploiement (déploiements Railway en pause au 22/10).
+
+## Revue complète (27/12/2026)
+
+| ID | Gravité | Plateforme | Fonction | Résumé | Statut |
+|---|---|---|---|---|---|
+| R01 | Élevée | Espace expéditeurs | Page d'erreur | Une demande mal formée montrait la pile d'erreur du serveur (chemins internes) | corrigé (test) |
+| R02 | Moyenne | Serveur | Grandes demandes | Jusqu'à 8 Mo lus avant de savoir qui demande | corrigé : session d'abord (test) |
+| R03 | Moyenne | Serveur | Contrôle des dépôts | Deux constats dans la même milliseconde : erreur 500 (et un test qui échouait par hasard) | corrigé (test) |
+| R04 | Élevée | Site, iPhone | Copier | « Tout copier » et « Créer le lien » pouvaient annoncer « copié » sans rien copier : Safari n'accepte la copie que pendant l'appui | corrigé (essayé dans WebKit) |
+| R05 | Moyenne | Site | Panneaux | Un seul des six se tirait vers le bas ; la page défilait derrière ; Échap en fermait plusieurs à la fois | corrigé : un seul fonctionnement (`ouvreFeuille`, `fermeFeuille`) |
+| R06 | Moyenne | Site, téléphone | Itinéraire | Durée et distance coupées, adresses tronquées ; toucher un arrêt ne montrait rien, toucher un repère faisait quitter la carte | corrigé |
+| R07 | Moyenne | Bordereaux, téléphone et tablette | Éditeur, comparateur | Étiquette écrasée par la liste des calques, page plus large que l'écran, bouton « Différences » sans effet | corrigé |
+| R08 | Moyenne | Bordereaux, ordinateur | Liste | Recherche, filtres et noms de fichiers coupés | corrigé |
+| R09 | Mineure | Site, iPhone | Champs | Zoom automatique sur les champs de moins de 16 px | corrigé |
+| R10 | Mineure | Site | Dashboard | « − » proposé sans colis ajouté à la main ; « 0,00 €/h » après une tournée de quelques secondes ; montants et noms coupés à 1024 px et sur petit iPhone | corrigé (test) |
+| R11 | Mineure | Site, espace expéditeurs | Graphiques | Libellés coupés au bord, zone vide au lieu de « Pas encore de données » | corrigé |
+| R12 | Mineure | Espace expéditeurs | Messages, liste | Erreurs annoncées avec une coche verte, icône de recherche invisible, numéros de suivi coupés en deux | corrigé |
+| R13 | Mineure | Éditeur | Export | « Erreur interne » quand Telegram ne donne pas le fichier | corrigé : la raison est dite (test) |
+| R14 | Vitesse | Serveur | Graphiques, contrôle des dépôts | Chaque graphique convertissait la date de chaque colis ; les dimanches étaient comptés jour par jour | corrigé, mêmes réponses (4 200 colis : 12,3 → 2,9 ms par graphique, 35 → 21 ms pour le contrôle) |
+| R15 | Vitesse | Site | Fichiers envoyés | Les commentaires du code partaient avec les pages | corrigé : script 93 → 75 Ko, styles 58 → 47 Ko, compressés (test : même code, mot à mot) |
+
+Vérifications : tous les écrans à 10 largeurs (320 à 1920 px) dans le moteur de Safari, environ 350 clics automatiques sans erreur JavaScript, base vide et noms très longs, clavier. Pas d'iPhone réel.
+
+Laissé tel quel : deux tests de l'éditeur (`editeur.test.js`, `editeur-images.test.js`) vérifient qu'un code transporteur d'origine ne peut pas être changé ; cette protection a été retirée exprès le 18/11 (877abd4), ils échouent donc depuis.

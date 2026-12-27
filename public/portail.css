@@ -52,6 +52,7 @@
 /* --- Accueil ------------------------------------------------------------- */
 .p-hello { padding: 14px 2px 2px; }
 .p-nom {
+  padding-right: 0.06em;
   margin-top: 10px;
   font: 760 clamp(26px, 6.6vw, 34px)/1.08 var(--font-display);
   letter-spacing: -0.03em;
@@ -98,6 +99,7 @@
 }
 .p-search .field::placeholder { font: 500 15.5px/1 var(--font-sans); letter-spacing: 0; }
 .p-search .field::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.p-search-icone, .p-search-effacer, .p-search-raccourci { z-index: 1; } /* devant le champ de verre */
 .p-search-icone { position: absolute; left: 16px; top: 50%; translate: 0 -50%; color: var(--text-3); pointer-events: none; transition: color var(--t-2); }
 .p-search:focus-within .p-search-icone { color: rgb(var(--violet-300)); }
 .p-search-effacer { position: absolute; right: 9px; top: 50%; translate: 0 -50%; color: var(--text-2); }
@@ -205,6 +207,7 @@
   transition: background-color var(--t-3) var(--ease-out), color var(--t-2);
 }
 .p-tri button[aria-pressed="true"] { background: rgb(var(--violet-500) / 0.24); color: var(--text); box-shadow: inset 0 0 0 1px rgb(var(--violet-400) / 0.4); }
+@media (pointer: coarse) { .p-tri button { height: 36px; } }
 .en-recherche .p-tri { visibility: hidden; }
 /* « Pas encore scannés » : un interrupteur de filtre, ambre comme le statut */
 .p-scan {
@@ -261,9 +264,8 @@
 .p-colis {
   --e: var(--e-a_imprimer);
   position: relative;
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
   padding: 12px 12px 12px 14px; border-top: 1px solid var(--line);
-  column-gap: 10px;
 }
 .p-colis[data-etape="imprime"] { --e: var(--e-imprime); }
 .p-colis[data-etape="en_drop"] { --e: var(--e-en_drop); }
@@ -283,13 +285,21 @@
 }
 /* un numero n'est jamais coupe : trop long, il passe a la ligne */
 .p-num-texte { overflow-wrap: anywhere; }
+.p-num { position: relative; }
+.p-num::after { content: ""; position: absolute; inset: -9px -8px; } /* plus facile a toucher */
 .p-num .icon { width: 15px; height: 15px; color: var(--text-3); flex: none; transition: color var(--t-2), transform var(--t-3) var(--ease-spring); }
 .p-num:active { background: rgb(255 255 255 / 0.06); }
 @media (hover: hover) { .p-num:hover { background: rgb(255 255 255 / 0.05); } .p-num:hover .icon { color: var(--text-2); } }
 .p-num.copie .icon { color: rgb(var(--e-drope)); transform: scale(1.15); }
 .p-num mark { background: rgb(var(--violet-400) / 0.3); color: #fff; border-radius: 4px; box-shadow: 0 0 0 1px rgb(var(--violet-300) / 0.45); }
 .p-sans { font-size: 14px; color: var(--text-3); font-style: italic; }
-.p-colis-l2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-3); line-height: 1.35; }
+/* « Drop · Pris en charge… · dropé… » : le point de chaque morceau est dans sa
+   marge gauche ; en debut de ligne il tombe hors du cadre, jamais seul devant */
+.p-colis-l2 {
+  display: flex; align-items: center; flex-wrap: wrap; row-gap: 1px; margin-left: -15px; clip-path: inset(-4px -4px -4px 15px);
+  font-size: 12.5px; color: var(--text-3); line-height: 1.35;
+}
+.p-colis-l2 > * { position: relative; margin-left: 15px; }
 .p-etat-nom { font-weight: 700; color: rgb(var(--e)); }
 .p-colis-tr { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); font-weight: 600; }
 .p-colis-tr .carrier-dot { width: 7px; height: 7px; box-shadow: none; }
@@ -328,8 +338,8 @@
 @keyframes p-actus-entree { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .p-actus[open] .p-actus-liste { animation: none; } }
 .p-depot[data-depot="pris"]::after,
-.p-depot[data-depot="livre"]::after { content: " ✓"; }
-.p-colis-l2 > :not([hidden]) ~ :not([hidden])::before { content: "·"; margin-right: 6px; color: var(--text-3); font-weight: 400; }
+.p-depot[data-depot="livre"]::after { content: "\00a0✓"; }
+.p-colis-l2 > ::before { content: "·"; position: absolute; left: -9px; color: var(--text-3); font-weight: 400; }
 /* la progression : quatre segments */
 .p-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; max-width: 220px; margin-top: 5px; }
 .p-seg i { position: relative; height: 3px; border-radius: 3px; background: rgb(255 255 255 / 0.08); overflow: hidden; }
@@ -417,7 +427,7 @@
 .p-onglet:active { transform: scale(0.96); }
 @media (max-width: 519px) {
   .portail .live-text, .portail #live-text { display: none; }
-  .portail .live { padding: 0 10px; }
+  .portail .live { width: 38px; padding: 0; justify-content: center; }
   .p-onglet { padding: 0 12px; }
 }
 @media (max-width: 439px) {
@@ -450,7 +460,6 @@ mark.proche { background: rgb(var(--warn-rgb) / 0.22) !important; box-shadow: 0 
 .p-proches-titre .icon { width: 14px; height: 14px; color: var(--warn); }
 
 /* --- Redrop ------------------------------------------------------------------ */
-.p-colis { grid-template-columns: auto minmax(0, 1fr) auto; }
 .p-actions { display: flex; align-items: center; gap: 6px; }
 .p-redrop { --h: 40px; padding: 0 11px; gap: 6px; font-size: 13.5px; color: rgb(var(--violet-200)); border: 1px solid rgb(var(--violet-400) / 0.3); }
 .p-redrop .icon { width: 15px; height: 15px; }
@@ -461,13 +470,23 @@ mark.proche { background: rgb(var(--warn-rgb) / 0.22) !important; box-shadow: 0 
   .p-redrop-libelle { display: none; }
   .p-redrop { padding: 0; width: 40px; justify-content: center; }
 }
+/* au telephone, le numero a toute la largeur : il se coupait en deux entre
+   l'icone et les boutons, qui se rangent maintenant a cote du statut */
+@media (max-width: 519px) {
+  .p-colis { column-gap: 11px; row-gap: 3px; }
+  .p-colis-centre { display: contents; }
+  .p-colis-statut { grid-row: 1 / span 3; }
+  .p-colis-l1, .p-actus { grid-column: 2 / -1; }
+  .p-colis-l2, .p-seg { grid-column: 2; }
+  .p-actions { grid-column: 3; grid-row: 2 / span 2; }
+}
 .p-redrop-badge {
   display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: var(--r-pill);
   background: rgb(var(--accent-rgb) / 0.18); color: rgb(var(--violet-200)); font-weight: 650;
 }
 .p-redrop-badge .icon { width: 11px; height: 11px; }
 .p-redrop-badge[hidden] { display: none; }
-.p-redrop-feuille { text-align: center; }
+.p-redrop-feuille { padding-top: 24px; text-align: center; }
 .p-redrop-ico {
   display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 18px;
   color: rgb(var(--violet-200)); background: rgb(var(--accent-rgb) / 0.18); box-shadow: inset 0 0 0 1px rgb(var(--violet-300) / 0.3), 0 12px 30px -12px rgb(var(--accent-rgb) / 0.9);

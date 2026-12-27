@@ -775,7 +775,7 @@ function bdxRendPanneau() {
     ${c.detail?.note ? `<section class="bdx-p-bloc"><h3 class="bdx-p-h">Note du colis</h3><p class="bdx-p-texte">${escapeHtml(c.detail.note)}</p></section>` : ""}
     <section class="bdx-p-bloc bdx-p-annotation">
       <h3 class="bdx-p-h">Note</h3>
-      <textarea id="bdx-annotation" rows="2" maxlength="2000" placeholder="Ex. code abîmé, numéro relu à la main…">${escapeHtml(note)}</textarea>
+      <textarea id="bdx-annotation" aria-label="Note" rows="2" maxlength="2000" placeholder="Ex. code abîmé, numéro relu à la main…">${escapeHtml(note)}</textarea>
       <button class="btn btn-secondary btn-sm" id="bdx-annotation-ok" type="button" hidden><svg class="icon"><use href="#i-check"/></svg><span>Enregistrer la note</span></button>
     </section>
 `;

@@ -349,8 +349,8 @@ async function rendCarte(d) {
 
 function ligneLevee(a) {
   if (!a.limiteSemaine && !a.limiteSamedi) return "";
-  const texte = `Levée ${heureTexte(a.limiteSemaine)}${a.limiteSamedi && a.limiteSamedi !== a.limiteSemaine ? ` · sam. ${heureTexte(a.limiteSamedi)}` : ""}`;
-  const etat = a.apresLimite === true ? ` <em class="iti-apres">après la levée d'aujourd'hui</em>` : a.apresLimite === false ? ` <em class="iti-avant">avant la levée</em>` : "";
+  const texte = `Levée ${heureTexte(a.limiteSemaine)}${a.limiteSamedi && a.limiteSamedi !== a.limiteSemaine ? ` · sam.\u00a0${heureTexte(a.limiteSamedi)}` : ""}`;
+  const etat = a.apresLimite === true ? ` <em class="iti-apres">après la levée</em>` : a.apresLimite === false ? ` <em class="iti-avant">avant la levée</em>` : "";
   return `<span class="iti-levee">${escapeHtml(texte)}${etat}</span>`;
 }
 
@@ -404,6 +404,10 @@ function rendResultat(d) {
 function choisitArret(i, { depuisCarte = false } = {}) {
   const d = iti.resultat;
   if (!d || !window.L) return;
+  // sur un telephone la carte est sous la liste : un arret choisi l'amene a
+  // l'ecran, et un repere touche sur la carte ne la fait pas quitter
+  const empile = window.matchMedia("(max-width: 959px)").matches;
+  const defile = { behavior: prefersReducedMotion ? "auto" : "smooth" };
   iti.choisi = i;
   document.querySelectorAll(".iti-arret").forEach((li) => li.classList.toggle("is-choisi", Number(li.dataset.i) === i));
   d.arrets.forEach((a, k) => iti.marqueurs[k]?.setIcon(iconeArret(window.L, a.ordre, { actif: k === i, apres: a.apresLimite === true })));
@@ -419,7 +423,8 @@ function choisitArret(i, { depuisCarte = false } = {}) {
     ).openPopup();
     if (!depuisCarte) iti.carte.flyTo([a.lat, a.lon], Math.max(iti.carte.getZoom(), 16), { duration: prefersReducedMotion ? 0 : 0.6 });
   }
-  if (depuisCarte) document.querySelector(`.iti-arret[data-i="${i}"]`)?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion ? "auto" : "smooth" });
+  if (depuisCarte && !empile) document.querySelector(`.iti-arret[data-i="${i}"]`)?.scrollIntoView({ block: "nearest", ...defile });
+  if (empile && !depuisCarte) $("iti-carte").scrollIntoView({ block: "center", ...defile });
   haptique();
 }
 

@@ -89,6 +89,9 @@
 }
 .depot-metric .metric-value { color: rgb(var(--cat)); text-shadow: 0 0 24px rgb(var(--cat) / 0.35); }
 .depot-metric .eyebrow { color: var(--text-2); }
+/* deux cartes par ligne : « Pas encore scannes » tient sur une ligne, et les
+   nombres restent alignes */
+@media (min-width: 360px) and (max-width: 479px) { .depot-metric .eyebrow { letter-spacing: 0.02em; white-space: nowrap; } }
 .depot-metric.active { box-shadow: inset 0 0 0 1.5px rgb(var(--cat) / 0.55), 0 10px 30px -14px rgb(var(--cat) / 0.7); }
 .depot-metric.active::before { opacity: 1; }
 
@@ -146,6 +149,14 @@
 
 .depots-carte { padding-bottom: 8px; }
 .depots-outils { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+/* neuf filtres : ils defilent, et le bord s'estompe pour le dire */
+@media (max-width: 959px) {
+  #depots-filtres {
+    padding-right: 26px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+  }
+}
 .depots-champs { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .depots-champs .field { width: 100%; min-width: 0; }
 #depots-recherche { font-family: var(--font-mono); letter-spacing: 0.02em; }
@@ -238,10 +249,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.depot-transporteur { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); }
-.depot-transporteur .carrier-dot { width: 7px; height: 7px; }
+.depot-transporteur { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); }
+.depot-transporteur .carrier-dot { width: 7px; height: 7px; box-shadow: 0 0 0 3px rgb(var(--c) / 0.14); }
 .depot-interne-statut { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
 .depot-evenement-texte { font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.depot-evenement-texte:empty { display: none; }
+/* une explication (« En attente de lecture… ») se lit sur deux lignes */
+.depot-evenement .depot-sous { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
 .depot-erreur { display: inline-flex; align-items: center; gap: 3px; color: var(--danger); }
 .depot-erreur .icon { width: 12px; height: 12px; }
 
@@ -265,11 +279,13 @@
 
 /* --- Detail d'un colis (feuille) ---------------------------------------------------- */
 
-.depot-sheet { max-width: 560px; max-height: calc(100dvh - 24px); display: flex; flex-direction: column; }
+/* (.sheet.… : la feuille commune, plus loin dans le CSS, la ramenait a 480 px) */
+.sheet.depot-sheet { max-width: 560px; max-height: calc(100dvh - 24px - env(safe-area-inset-top)); display: flex; flex-direction: column; }
 .depot-sheet-titre { font-family: var(--font-mono); letter-spacing: 0; }
-.depot-sheet-contenu { overflow-y: auto; margin: 0 -20px; padding: 0 20px; overscroll-behavior: contain; }
-.depot-sheet .sheet-actions { display: flex; margin-top: 16px; }
-.depot-sheet .sheet-actions > * { flex: 1 1 0; min-width: 0; }
+.depot-sheet-contenu { overflow-y: auto; margin: 0 -20px; padding: 0 20px; overscroll-behavior: contain; touch-action: pan-y; }
+/* trois ou quatre boutons : ils passent a la ligne plutot que de se couper */
+.depot-sheet .sheet-actions { display: flex; flex-wrap: wrap; margin-top: 16px; }
+.depot-sheet .sheet-actions > * { flex: 1 1 auto; }
 .depot-serie { margin-left: 10px; font: 600 12.5px/1 var(--font-sans); color: var(--text-3); font-variant-numeric: tabular-nums; vertical-align: 2px; }
 .depot-serie:empty { display: none; }
 .depot-detail-tete { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 12px 0 16px; }
@@ -290,9 +306,11 @@
   box-shadow: inset 0 0 0 1px rgb(var(--violet-300) / 0.22);
 }
 .depot-constat-aide { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.depot-constat-choix + .depot-constat-aide { margin: 12px 0 0; }
 .depot-constat-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .depot-constat-btn {
-  justify-content: center;
+  padding: 0 6px;
+  gap: 5px;
   background: rgb(var(--cat) / 0.12);
   box-shadow: inset 0 0 0 1px rgb(var(--cat) / 0.32);
   color: rgb(var(--cat));
@@ -356,8 +374,10 @@
 
 /* les champs gardent leur propre ligne sous les filtres : cote a cote, les neuf
    filtres les ecrasaient a 50 px (illisibles) sur un ecran d'ordinateur */
-@media (min-width: 640px) {
-  .depots-champs { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); }
+@media (min-width: 640px) { .depots-champs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) {
+  /* chaque liste prend la largeur de son plus long choix, le numero le reste */
+  .depots-champs { grid-template-columns: minmax(0, 1fr) repeat(2, fit-content(230px)) auto; }
 }
 
 /* cinq compteurs : deux par ligne au telephone (le dernier sur toute la
@@ -384,6 +404,8 @@
     text-transform: uppercase;
     color: var(--text-3);
   }
+  /* liste vide : pas de titres de colonnes au-dessus de rien */
+  .depots-entete:has(+ .depots-lignes > .empty) { display: none; }
   .depot-ligne { gap: 0 12px; }
   .depot-verdict { align-items: flex-start; text-align: left; }
   .depot-interne { flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -402,16 +424,19 @@
 
 /* l'interrupteur de lecture automatique d'un transporteur (pages lues sur le Mac) */
 .depot-methode-bascule {
-  height: 22px;
-  padding: 0 8px;
+  position: relative;
+  height: 24px;
+  padding: 0 10px;
   border: 0;
   border-radius: var(--r-pill);
   background: rgb(var(--m) / 0.16);
   color: rgb(var(--m));
-  font: 650 11px/22px var(--font-sans);
+  font: 650 11.5px/24px var(--font-sans);
   cursor: pointer;
   transition: background-color var(--t-2), transform var(--t-3) var(--ease-spring);
 }
+/* plus facile a viser au doigt que sa petite taille ne le laisse croire */
+.depot-methode-bascule::after { content: ""; position: absolute; inset: -8px -4px; }
 .depot-methode-bascule:hover { background: rgb(var(--m) / 0.26); }
 .depot-methode-bascule:active { transform: scale(0.94); }
 /* coupee : « rallumer » ressort, en violet */
@@ -542,6 +567,7 @@
 /* --- Le Mac (lecture des pages officielles) ------------------------------------------ */
 
 .depots-mac {
+  flex: 1 0 100%; /* sa ligne de separation va jusqu'au bord, comme la suivante */
   display: flex;
   align-items: center;
   flex-wrap: wrap;

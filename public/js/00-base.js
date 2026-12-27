@@ -9,8 +9,14 @@
 const $ = (id) => document.getElementById(id);
 const attends = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const nf2 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+// « 1 234 » : l'espace fine d'Intl se devine a peine dans la police du
+// systeme, une insecable ordinaire separe vraiment les milliers
+const nombreFr = (options) => {
+  const f = new Intl.NumberFormat("fr-FR", options);
+  return { format: (n) => f.format(n).replace(/\u202f/g, "\u00a0") };
+};
+const nf2 = nombreFr({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf0 = nombreFr({ maximumFractionDigits: 0 });
 const euro = (n) => `${nf2.format(Number(n) || 0)} €`;
 // Les cartes du dashboard sont etroites : au-dela de 1000 € on laisse tomber
 // les centimes pour que le montant tienne en entier.
@@ -245,8 +251,11 @@ function toast(message, type = "success", duree = type === "error" ? 5200 : 3400
   }
   el.setAttribute("role", type === "error" ? "alert" : "status");
   el.innerHTML = `<span class="toast-icon">${ico(TOAST_ICONES[type] || "info")}</span><span></span><span class="toast-temps"></span>`;
-  el.children[1].textContent = message;
+  // (un message du serveur : son « : » ou son « ? » ne part pas seul a la ligne)
+  el.children[1].textContent = String(message).replace(/ (?=[:;!?»])/g, "\u00a0");
   el.lastChild.style.animationDuration = `${duree}ms`;
+  // le meme message deja a l'ecran : il est remplace, pas empile
+  for (const t of [...pile.children]) if (t.children[1].textContent === el.children[1].textContent) t.remove();
   pile.appendChild(el);
   // trois messages au plus : le plus ancien laisse sa place
   while (pile.children.length > 3) pile.firstElementChild.remove();
@@ -404,64 +413,94 @@ function messageDrop(r, suffixe = "") {
   return `${pluriel(r.count, "colis dropé", "colis dropés")}${suffixe}${reste ? ` · ${reste}` : ""}`;
 }
 
-// --- Feuille de confirmation ---------------------------------------------------
-// Remplace confirm(), qui bloque tout et jure avec le reste sur iPhone.
-// Renvoie une promesse : true si on confirme. Au telephone, on peut aussi la
-// tirer vers le bas pour annuler.
-let sheetResolve = null;
-
-function confirmer({ titre, message = "", action = "Confirmer", retour = "Annuler", danger = false }) {
-  const couche = $("sheet");
-  if (sheetResolve) sheetResolve(false);
-
-  $("sheet-title").textContent = titre;
-  $("sheet-message").textContent = message;
-  const ok = $("sheet-confirm");
-  ok.textContent = action;
-  ok.className = `btn btn-lg ${danger ? "btn-danger-solid" : "btn-primary"}`;
-  couche.querySelector(".sheet-actions [data-sheet-cancel]").textContent = retour;
-  const feuille = couche.querySelector(".sheet");
-  feuille.removeAttribute("style");
-  feuille.classList.remove("is-dragging", "is-releasing");
-
-  const avant = document.activeElement;
-  couche.classList.remove("closing");
-  couche.hidden = false;
-  haptique();
-  requestAnimationFrame(() => ok.focus({ preventScroll: true }));
-
-  return new Promise((resolve) => {
-    sheetResolve = (valeur, { dejaPartie = false } = {}) => {
-      sheetResolve = null;
-      couche.classList.add("closing");
-      if (dejaPartie) feuille.style.animation = "none";
-      setTimeout(() => {
-        couche.hidden = true;
-        couche.classList.remove("closing");
-        feuille.removeAttribute("style");
-      }, prefersReducedMotion ? 0 : 260);
-      if (avant?.isConnected) avant.focus?.({ preventScroll: true });
-      resolve(valeur);
-    };
-  });
+// Copie dans le presse-papiers ; vrai si c'est fait. `texte` : une chaine, ou la
+// promesse d'une chaine (un lien ou une liste a aller chercher). Safari
+// n'accepte la copie que PENDANT l'appui : on lui confie la promesse, il attend.
+async function copie(texte) {
+  try {
+    if (typeof texte !== "string" && window.ClipboardItem) {
+      const blob = texte.then((t) => new Blob([t], { type: "text/plain" }));
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+    } else {
+      await navigator.clipboard.writeText(await texte);
+    }
+    return true;
+  } catch {
+    // refuse (hors HTTPS) : l'ancienne methode
+    const zone = document.createElement("textarea");
+    zone.value = await texte;
+    zone.style.cssText = "position:fixed;opacity:0";
+    document.body.append(zone);
+    zone.select();
+    const ok = document.execCommand("copy");
+    zone.remove();
+    return ok;
+  }
 }
 
-$("sheet").addEventListener("click", (e) => {
-  if (!sheetResolve) return;
-  if (e.target.closest("#sheet-confirm")) sheetResolve(true);
-  else if (e.target.closest("[data-sheet-cancel]")) sheetResolve(false);
-});
+// Une zone qui defile : son bord s'estompe tant qu'il reste quelque chose
+// au-dela (classes .a-haut / .a-bas). `listes` : ce qui se remplit dedans.
+function bordsEstompes(zone, ...listes) {
+  const bords = () => {
+    zone.classList.toggle("a-haut", zone.scrollTop > 4);
+    zone.classList.toggle("a-bas", zone.scrollTop + zone.clientHeight < zone.scrollHeight - 4);
+  };
+  zone.addEventListener("scroll", bords, { passive: true });
+  zone.addEventListener("animationend", bords); // une ligne qui arrive depasse un instant
+  new ResizeObserver(bords).observe(zone);
+  const contenu = new MutationObserver(bords);
+  for (const liste of [zone, ...listes]) contenu.observe(liste, { childList: true });
+}
+
+// --- Feuilles ---------------------------------------------------------------------
+// Toutes s'ouvrent, se tirent et se referment de la meme facon. Tant qu'une
+// feuille est la, la page dessous est inerte : ni defilement, ni tabulation.
+// Le voile de chacune porte son « fermer » : Echap et le geste passent par lui.
+const feuilles = [...document.querySelectorAll(".sheet-layer")];
+const feuilleOuverte = () => feuilles.findLast((c) => !c.hidden && !c.classList.contains("closing"));
+const fermeParLeVoile = (couche) => couche.querySelector(".sheet-backdrop").click();
+
+function ouvreFeuille(couche, cible = couche.querySelector(".sheet")) {
+  const feuille = couche.querySelector(".sheet");
+  clearTimeout(couche.fin);
+  feuille.removeAttribute("style");
+  feuille.classList.remove("is-dragging", "is-releasing");
+  if (couche.hidden) couche.retour = document.activeElement;
+  couche.classList.remove("closing");
+  couche.hidden = false;
+  document.querySelector(".app").inert = true;
+  haptique();
+  requestAnimationFrame(() => cible.focus({ preventScroll: true }));
+}
+
+function fermeFeuille(couche) {
+  if (couche.hidden || couche.classList.contains("closing")) return;
+  couche.classList.add("closing");
+  document.querySelector(".app").inert = Boolean(feuilleOuverte());
+  if (couche.retour?.isConnected) couche.retour.focus?.({ preventScroll: true });
+  couche.fin = setTimeout(() => {
+    couche.hidden = true;
+    couche.classList.remove("closing");
+  }, prefersReducedMotion ? 0 : 260);
+}
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && sheetResolve) sheetResolve(false);
+  const couche = e.key === "Escape" && feuilleOuverte();
+  if (couche) fermeParLeVoile(couche);
 });
 
-// tirer la feuille vers le bas : elle suit le doigt, et part au-dela d'un seuil
-{
-  const feuille = document.querySelector("#sheet .sheet");
+for (const couche of feuilles) {
+  const feuille = couche.querySelector(".sheet");
+  const liste = couche.querySelector(".tour-groupes, .depot-sheet-contenu");
+  feuille.tabIndex = -1;
+  if (liste) bordsEstompes(liste, ...liste.querySelectorAll("[id]"));
+  // la molette au-dessus du voile ne fait pas defiler la page dessous
+  couche.addEventListener("wheel", (e) => !liste?.contains(e.target) && e.preventDefault(), { passive: false });
+
+  // tirer vers le bas : elle suit le doigt, et part au-dela d'un seuil
   let depart = null;
   feuille.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" || e.target.closest("button")) return;
+    if (e.pointerType === "mouse" || e.target.closest("button, a, input") || liste?.contains(e.target)) return;
     depart = { y: e.clientY, t: performance.now(), dy: 0 };
     feuille.classList.add("is-dragging");
     try {
@@ -485,11 +524,45 @@ document.addEventListener("keydown", (e) => {
     feuille.classList.add("is-releasing");
     feuille.style.transform = part ? "translate3d(0, 110%, 0)" : "";
     depart = null;
-    if (part && sheetResolve) setTimeout(() => sheetResolve?.(false, { dejaPartie: true }), 180);
+    if (!part) return;
+    feuille.style.animation = "none"; // deja partie : pas de second depart
+    setTimeout(() => fermeParLeVoile(couche), 180);
   };
   feuille.addEventListener("pointerup", lache);
   feuille.addEventListener("pointercancel", lache);
 }
+
+// --- Feuille de confirmation ---------------------------------------------------
+// Remplace confirm(), qui bloque tout et jure avec le reste sur iPhone.
+// Renvoie une promesse : true si on confirme.
+let sheetResolve = null;
+
+function confirmer({ titre, message = "", action = "Confirmer", retour = "Annuler", danger = false }) {
+  const couche = $("sheet");
+  if (sheetResolve) sheetResolve(false);
+
+  $("sheet-title").textContent = titre;
+  $("sheet-message").textContent = message;
+  const ok = $("sheet-confirm");
+  ok.textContent = action;
+  ok.className = `btn btn-lg ${danger ? "btn-danger-solid" : "btn-primary"}`;
+  couche.querySelector(".sheet-actions [data-sheet-cancel]").textContent = retour;
+  ouvreFeuille(couche, ok);
+
+  return new Promise((resolve) => {
+    sheetResolve = (valeur) => {
+      sheetResolve = null;
+      fermeFeuille(couche);
+      resolve(valeur);
+    };
+  });
+}
+
+$("sheet").addEventListener("click", (e) => {
+  if (!sheetResolve) return;
+  if (e.target.closest("#sheet-confirm")) sheetResolve(true);
+  else if (e.target.closest("[data-sheet-cancel]")) sheetResolve(false);
+});
 
 // Fait disparaitre un element en douceur avant de le cacher.
 async function masque(el) {

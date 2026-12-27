@@ -39,7 +39,7 @@
 // accepter faisait passer en « Posté confirmé » des colis encore en attente
 // de depot (regle retiree en octobre 2026).
 
-const { jourParis, ajouteJours, jourDeLaSemaine } = require("../dates");
+const { jourParis, dimanchesEntre } = require("../dates");
 
 const LIBELLES = {
   confirme: "Posté confirmé",
@@ -98,10 +98,7 @@ function versMs(texte) {
 // Le delai normal pour qu'un premier scan remonte, sans compter les dimanches.
 function enRetard(depuisMs, maintenantMs, delaiHeures) {
   if (!depuisMs) return false;
-  let dimanches = 0;
-  for (let j = jourParis(depuisMs), fin = jourParis(maintenantMs); j <= fin && dimanches < 60; j = ajouteJours(j, 1)) {
-    if (jourDeLaSemaine(j) === 0) dimanches += 1;
-  }
+  const dimanches = dimanchesEntre(jourParis(depuisMs), jourParis(maintenantMs));
   return maintenantMs - depuisMs - dimanches * 24 * HEURE > delaiHeures * HEURE;
 }
 

@@ -58,8 +58,7 @@ function lueur(forme, { largeur = 0, force = 1 } = {}) {
 }
 
 let curveChartUid = 0;
-const CHART_SPACING = 72; // distance en px entre deux points (echelle 1:1, pas de zoom SVG)
-const CHART_PAD = 36;
+const CHART_SPACING = 72; // largeur visee d'une colonne, en px (echelle 1:1, pas de zoom SVG)
 // SVG en taille reelle (pas de mise a l'echelle par viewBox) : plus large que
 // son conteneur, qui defile horizontalement en glisser libre.
 const CHART_H = 230;
@@ -84,12 +83,12 @@ function scrollChartSVG(items, { highlightBest = false, animate = false, spacing
   const H = CHART_H, padTop = 38, padBottom = 38;
   const plotH = H - padTop - padBottom;
   const baseY = H - padBottom;
-  const W = Math.max(CHART_PAD * 2 + (items.length - 1) * spacing, 320);
+  const W = items.length * spacing;
   const max = Math.max(...items.map((i) => i.value), 1);
   const bestIndex = items.reduce((best, it, i) => (it.value > items[best].value ? i : best), 0);
   const uid = curveChartUid++;
 
-  const points = items.map((it, i) => ({ x: CHART_PAD + i * spacing, y: baseY - (it.value / max) * plotH * 0.9 }));
+  const points = items.map((it, i) => ({ x: (i + 0.5) * spacing, y: baseY - (it.value / max) * plotH * 0.9 }));
   const cache = animate ? " cache" : "";
   const trace = `path d="${smoothPath(points, baseY)}" stroke="url(#ligne${uid})" stroke-linecap="round" stroke-linejoin="round"`;
 
@@ -199,10 +198,10 @@ function runCurveReveal(track, geo, { duree = 1900 } = {}) {
   if (prefersReducedMotion) return fin();
 
   // ce qui est a gauche de la zone visible est deja la ; le dessin part du
-  // bord gauche de ce qu'on voit
+  // bord gauche de ce qu'on voit, et la lumiere s'arrete sur le dernier point
   const conteneur = track.closest(".chart-scroll");
   const x0 = Math.max(0, (conteneur?.scrollLeft || 0) - 12);
-  const x1 = W;
+  const x1 = points[points.length - 1].x;
   points.forEach((p, i) => p.x < x0 && montre(i, false));
 
   // y(x) le long de la courbe, d'apres ses echantillons precalcules
@@ -244,14 +243,14 @@ function scrollBarChartSVG(items, { highlightBest = false, animate = false, spac
   const H = CHART_H, padTop = 38, padBottom = 38;
   const plotH = H - padTop - padBottom;
   const baseY = H - padBottom;
-  const barW = Math.min(spacing * 0.46, 34);
-  const W = Math.max(CHART_PAD * 2 + (items.length - 1) * spacing, 320);
+  const barW = Math.min(spacing * 0.46, 56);
+  const W = items.length * spacing;
   const max = Math.max(...items.map((i) => i.value), 1);
   const bestIndex = items.reduce((best, it, i) => (it.value > items[best].value ? i : best), 0);
   const uid = curveChartUid++;
 
   const bars = items.map((it, i) => ({
-    x: CHART_PAD + i * spacing,
+    x: (i + 0.5) * spacing,
     h: Math.max((it.value / max) * plotH * 0.9, it.value > 0 ? 4 : 0),
     best: highlightBest && i === bestIndex && it.value > 0,
   }));
@@ -346,7 +345,7 @@ function runBarReveal(track, geo, { duree = 1100, ecart = 75 } = {}) {
   // la cascade part de la premiere barre visible
   const conteneur = track.closest(".chart-scroll");
   const pasX = conteneur?._spacing || CHART_SPACING;
-  const premiere = Math.max(0, Math.floor(((conteneur?.scrollLeft || 0) - CHART_PAD) / pasX));
+  const premiere = Math.max(0, Math.floor((conteneur?.scrollLeft || 0) / pasX));
   const t0 = performance.now();
   const pas = (now) => {
     let fini = true;
@@ -398,13 +397,13 @@ function frenchDateShort(dateStr) {
   return new Date(`${dateStr}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
-// Peu de points sur un grand ecran : on les ecarte pour remplir la largeur
-// plutot que de tasser le graphique a gauche. Beaucoup de points : l'ecart
-// normal, et on fait defiler.
+// La largeur d'une colonne (un jour, une semaine, un mois). La zone visible en
+// montre toujours un nombre entier : aucun libelle n'est coupe par un bord.
+// Peu de points se partagent toute la largeur ; au-dela, on fait defiler.
 function espacement(container, n) {
   const largeur = container.clientWidth;
-  if (!largeur || n < 2) return CHART_SPACING;
-  return Math.min(Math.max(CHART_SPACING, (largeur - CHART_PAD * 2) / (n - 1)), CHART_SPACING * 2.2);
+  if (!largeur) return CHART_SPACING;
+  return largeur / Math.min(n, Math.max(1, Math.round(largeur / CHART_SPACING)));
 }
 
 // Determine les points actuellement visibles dans la zone de scroll pour
@@ -414,8 +413,8 @@ function visibleRange(container, n) {
   // seulement les points dont le centre est dans la zone : un point coupe par
   // le bord ne compte pas (la plage annoncait « 15 oct. » quand le premier
   // point vraiment visible etait le 16)
-  const first = Math.min(n - 1, Math.max(0, Math.ceil((container.scrollLeft - CHART_PAD) / pas - 0.001)));
-  const last = Math.min(n - 1, Math.floor((container.scrollLeft + container.clientWidth - CHART_PAD) / pas + 0.001));
+  const first = Math.min(n - 1, Math.max(0, Math.ceil(container.scrollLeft / pas - 0.501)));
+  const last = Math.min(n - 1, Math.floor((container.scrollLeft + container.clientWidth) / pas - 0.499));
   return [first, Math.max(first, last)];
 }
 
@@ -532,7 +531,7 @@ async function loadDayScrollChart(animate, force, riche) {
   const rangeEl = $("week-range");
   const averageEl = $("day-average");
   const averageSub = $("day-average-sub");
-  if (!r.days || r.days.length === 0) {
+  if (!r.days?.some((d) => d.value)) {
     container.querySelector(".chart-track").innerHTML = `<div class="chart-empty">Pas encore de données</div>`;
     rangeEl.textContent = "—";
     averageEl.textContent = "—";
@@ -548,7 +547,8 @@ async function loadDayScrollChart(animate, force, riche) {
   averageSub.textContent = `sur ${pluriel(r.days.length, "jour", "jours")}`;
 
   const items = r.days.map((d) => ({
-    label: DAY_LABELS[new Date(`${d.date}T12:00:00Z`).getUTCDay()],
+    // « Lun 14 » : seize jours a l'ecran, deux lundis -- le nom seul ne disait pas lequel
+    label: `${DAY_LABELS[new Date(`${d.date}T12:00:00Z`).getUTCDay()]} ${Number(d.date.slice(8))}`,
     value: d.value,
     count: d.count,
     date: d.date,
@@ -574,9 +574,10 @@ async function loadWeekScrollChart(animate, force, riche) {
 
   const container = $("chart-month");
   const rangeEl = $("month-range");
-  if (!r.weeks || r.weeks.length === 0) {
+  if (!r.weeks?.some((s) => s.value)) {
     container.querySelector(".chart-track").innerHTML = `<div class="chart-empty">Pas encore de données</div>`;
     rangeEl.textContent = "—";
+    $("stat-week-sub").textContent = "Pas encore de données";
     return;
   }
 
@@ -619,7 +620,7 @@ async function loadMonthScrollChart(animate, force, riche) {
 
   const container = $("chart-mois");
   const rangeEl = $("mois-range");
-  if (!r.months || r.months.length === 0) {
+  if (!r.months?.some((m) => m.value)) {
     container.querySelector(".chart-track").innerHTML = `<div class="chart-empty">Pas encore de données</div>`;
     rangeEl.textContent = "—";
     return;
@@ -639,7 +640,12 @@ async function loadMonthScrollChart(animate, force, riche) {
   if (container.dataset.userScrolled !== "1") container.scrollLeft = container.scrollWidth;
   if (animate) revealOnVisible(container.closest(".card"), () => runBarReveal(track, geo, riche ? {} : { duree: 700, ecart: 40 }));
 
-  const plage = (a, b) => (a.month === b.month ? moisLong(a.month) : `${moisLong(a.month)} – ${moisLong(b.month)}`);
+  // « octobre – décembre 2026 » : l'annee une seule fois quand c'est la meme
+  const plage = (a, b) => {
+    if (a.month === b.month) return moisLong(a.month);
+    const memeAnnee = a.month.slice(0, 4) === b.month.slice(0, 4);
+    return `${memeAnnee ? moisLong(a.month).slice(0, -5) : moisLong(a.month)} – ${moisLong(b.month)}`;
+  };
   const [first, last] = visibleRange(container, items.length);
   rangeEl.textContent = plage(items[first], items[last]);
   attachRangeFollower(container, items, rangeEl, plage);
@@ -684,7 +690,7 @@ async function loadRevenueStats(animate, force, riche) {
     compte(bestDayEl, r.bestDay.value, { format: euro, depuis: animate ? 0 : undefined, delai: animate ? 180 : 0 });
     const d = new Date(r.bestDay.date + "T12:00:00");
     const jour = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-    bestDaySub.innerHTML = `${escapeHtml(jour.charAt(0).toUpperCase() + jour.slice(1))}<br>${pluriel(r.bestDay.count, "colis", "colis")}`;
+    bestDaySub.innerHTML = `${escapeHtml(jour.charAt(0).toUpperCase() + jour.slice(1))}<span class="metric-sep"> · </span>${pluriel(r.bestDay.count, "colis", "colis")}`;
   } else {
     bestDayEl.textContent = "—";
     bestDaySub.textContent = "Pas encore de données";

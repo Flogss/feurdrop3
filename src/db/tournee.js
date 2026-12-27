@@ -61,8 +61,8 @@ function endTour() {
 }
 
 // Ce qu'on peut emporter : les colis en attente, ranges comme au depart en
-// tournee -- les transporteurs (boite jaune comprise), puis les speciaux, les
-// poids et les LIT a part, chacun par transporteur. `prets` : deja imprimes
+// tournee -- les transporteurs (boite jaune comprise), puis les poids, les
+// speciaux et les LIT a part (l'ordre de « Quoi imprimer ? »), chacun par transporteur. `prets` : deja imprimes
 // (ou sans etiquette), les seuls qu'un retour de tournee peut dropper.
 function getTourChoix() {
   const lignes = db
@@ -76,8 +76,8 @@ function getTourChoix() {
     .all();
   const groupes = [
     { id: "normal", nom: "Transporteurs", transporteurs: [] },
-    { id: "special", nom: "Spécial", transporteurs: [] },
     { id: "poids", nom: "Poids", transporteurs: [] },
+    { id: "special", nom: "Spéciaux", transporteurs: [] },
     { id: "lit", nom: "LIT", transporteurs: [] },
   ];
   for (const l of lignes) {

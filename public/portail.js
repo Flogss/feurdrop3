@@ -67,7 +67,9 @@
   };
 
   // --- Petits outils ------------------------------------------------------------
-  const nf = new Intl.NumberFormat("fr-FR");
+  // les milliers separes par une vraie espace insecable (comme le dashboard)
+  const nombreFr = new Intl.NumberFormat("fr-FR");
+  const nf = { format: (n) => nombreFr.format(n).replace(/\u202f/g, "\u00a0") };
   const pluriel = (n, un, plusieurs) => `${nf.format(n)} ${n > 1 ? plusieurs : un}`;
   const date = (s) => (s ? new Date(`${s.replace(" ", "T")}Z`) : null);
   const heure = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -107,21 +109,24 @@
   const nomDe = (c) => c.transporteur?.nom || "Transporteur inconnu";
   const couleur = (code) => (CONNUS.has(code) ? code : "autre");
 
-  function toast(message) {
+  function toast(message, erreur = false) {
     const pile = $("toasts");
-    const t = el("div", "toast toast-success");
-    t.setAttribute("role", "status");
+    const duree = erreur ? 5200 : 2600;
+    const t = el("div", `toast toast-${erreur ? "error" : "success"}`);
+    t.setAttribute("role", erreur ? "alert" : "status");
     const ic = el("span", "toast-icon");
-    ic.append(icone("check"));
+    ic.append(icone(erreur ? "alert" : "check"));
     const temps = el("span", "toast-temps");
-    temps.style.animationDuration = "2600ms";
+    temps.style.animationDuration = `${duree}ms`;
     t.append(ic, el("span", null, message), temps);
+    // le meme message deja a l'ecran : il est remplace, pas empile
+    for (const x of [...pile.children]) if (x.children[1].textContent === t.children[1].textContent) x.remove();
     pile.append(t);
     while (pile.children.length > 2) pile.firstElementChild.remove();
     setTimeout(() => {
       t.classList.add("out");
       setTimeout(() => t.remove(), 260);
-    }, 2600);
+    }, duree);
   }
 
   async function copie(texte) {
@@ -1119,7 +1124,8 @@
       charge();
     } catch (err) {
       fermeFeuille();
-      toast(err.message);
+      // (TypeError : le reseau, avec un message en anglais selon le navigateur)
+      toast(err instanceof TypeError ? "Connexion impossible : réessaie" : err.message, true);
     } finally {
       ok.disabled = false;
       ok.classList.remove("is-busy");

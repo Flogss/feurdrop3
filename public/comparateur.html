@@ -101,9 +101,9 @@
     <p class="ed-sous"><span id="cmp-resume">Choisis deux étiquettes</span></p>
   </div>
   <nav class="espaces" aria-label="Espaces des bordereaux">
-    <a class="espace" data-espace="etude" id="cmp-espace-etude" href="/bordereaux"><svg class="icon"><use href="#i-file"/></svg><span>Étude</span></a>
-    <a class="espace" data-espace="modifier" id="cmp-espace-modifier" href="/bordereaux/editeur" target="_blank" rel="noopener"><svg class="icon"><use href="#i-edit"/></svg><span>Modifier</span></a>
-    <a class="espace is-on" data-espace="comparer" href="#" aria-current="page"><svg class="icon"><use href="#i-comparer"/></svg><span>Comparer</span></a>
+    <a class="espace" data-espace="etude" title="Étude" id="cmp-espace-etude" href="/bordereaux"><svg class="icon"><use href="#i-file"/></svg><span>Étude</span></a>
+    <a class="espace" data-espace="modifier" title="Modifier" id="cmp-espace-modifier" href="/bordereaux/editeur" target="_blank" rel="noopener"><svg class="icon"><use href="#i-edit"/></svg><span>Modifier</span></a>
+    <a class="espace is-on" data-espace="comparer" title="Comparer" href="#" aria-current="page"><svg class="icon"><use href="#i-comparer"/></svg><span>Comparer</span></a>
   </nav>
   <div class="atelier-droite">
     <div class="segmented cmp-modes" role="radiogroup" aria-label="Affichage">
@@ -120,7 +120,7 @@
   <div class="cmp-ajout">
     <label class="bdx-filtre-champ cmp-cherche">
       <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
-      <input id="cmp-q" type="search" placeholder="Ajouter une étiquette : expéditeur, fichier ou numéro…" autocomplete="off" spellcheck="false" />
+      <input id="cmp-q" type="search" placeholder="Expéditeur, fichier ou numéro…" aria-label="Ajouter une étiquette à comparer" autocomplete="off" spellcheck="false" />
     </label>
     <ul class="cmp-propositions" id="cmp-propositions" hidden></ul>
   </div>
@@ -146,7 +146,7 @@
       </div>
       <div class="cmp-pilule-groupe">
         <button class="ed-bouton" id="cmp-zoom-moins" type="button" aria-label="Dézoomer"><svg class="icon"><use href="#i-minus"/></svg></button>
-        <button class="ed-zoom" id="cmp-zoom" type="button" title="Page entière (0)">100 %</button>
+        <button class="ed-zoom" id="cmp-zoom" type="button" title="Page entière (0)">100&nbsp;%</button>
         <button class="ed-bouton" id="cmp-zoom-plus" type="button" aria-label="Zoomer"><svg class="icon"><use href="#i-plus"/></svg></button>
         <button class="ed-bouton" id="cmp-ajuster" type="button" title="Page entière (0)" aria-label="Page entière"><svg class="icon"><use href="#i-ajuster"/></svg></button>
       </div>

@@ -1117,7 +1117,7 @@ function demandeAttention(controle, x) {
   return controle.enRetard;
 }
 
-function ligneDe(x, s, evenements, { pauses, configure }) {
+function ligneDe(x, s, evenements, { pauses, configure, delaiHeures }) {
   const t = x.transporteur;
   const controle = analyseDepot({
     colis: x.colis,
@@ -1126,7 +1126,7 @@ function ligneDe(x, s, evenements, { pauses, configure }) {
     transporteur: t,
     pause: t.methode === "manuel" ? null : pauses[clePause(t)] ?? null,
     configure: estServeur(t.methode) ? configure[t.methode] : true,
-    delaiHeures: reglages().delaiScanHeures,
+    delaiHeures,
   });
   const attention = demandeAttention(controle, x);
   return {
@@ -1168,7 +1168,7 @@ function contexte() {
   for (const code of LISIBLES) pauses[`navigateur:${code}`] = pauseDe(`navigateur:${code}`);
   const configure = {};
   for (const m of Object.keys(ADAPTATEURS)) configure[m] = ADAPTATEURS[m].estConfigure();
-  return { pauses, configure };
+  return { pauses, configure, delaiHeures: reglages().delaiScanHeures };
 }
 
 // une ligne d'historique : legere (le detail s'ouvre a la demande)

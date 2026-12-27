@@ -21,8 +21,9 @@
 
   /* --- Texte ------------------------------------------------------------ */
   --text: #f5f3fa;
-  --text-2: #aca7b9;
-  --text-3: #716b80;
+  --text-2: #b4afc1;
+  /* le gris le plus sombre qui se lise encore (5:1 sur une carte) */
+  --text-3: #8b859c;
 
   /* --- Violet : de l'ombre a la lumiere ---------------------------------- */
   --violet-900: 30 17 70;
@@ -371,8 +372,8 @@ body.lancement-marque .brand-mark { opacity: 0; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 12px 0 11px;
+  height: 38px;
+  padding: 0 14px 0 13px;
   border-radius: var(--r-pill);
   background: rgb(255 255 255 / 0.04);
   border: 1px solid var(--line);
@@ -393,12 +394,12 @@ button.live:active { transform: scale(0.95); }
 /* L'heure de drop, a cote de « En direct » : « Heure de drop », ou la
    prochaine heure prevue (+n s'il y en a d'autres). */
 .heure-drop {
-  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px 0 12px;
   border-radius: var(--r-pill); border: 1px solid var(--line); background: rgb(255 255 255 / 0.04);
   font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap;
   transition: color var(--t-3), border-color var(--t-3), background-color var(--t-3), transform var(--t-3) var(--ease-spring), box-shadow var(--t-4);
 }
-.heure-drop .icon { width: 15px; height: 15px; }
+.heure-drop .icon { width: 16px; height: 16px; }
 .heure-drop:hover { color: var(--text); border-color: var(--line-2); background: rgb(255 255 255 / 0.07); }
 .heure-drop:active { transform: scale(0.95); }
 .heure-drop.is-prevue {
@@ -415,7 +416,7 @@ button.live:active { transform: scale(0.95); }
 /* la barre est serree avant le grand ecran : l'horloge seule tant que rien
    n'est prevu */
 @media (max-width: 959px) {
-  .heure-drop:not(.is-prevue) { padding: 0 9px; }
+  .heure-drop:not(.is-prevue) { width: 38px; padding: 0; }
   .heure-drop:not(.is-prevue) .heure-drop-texte { display: none; }
 }
 
@@ -456,6 +457,8 @@ button.live:active { transform: scale(0.95); }
 }
 .icon-btn .icon { transition: transform var(--t-4) var(--ease-spring); }
 .icon-btn:active { transform: scale(0.9); }
+/* en haut, les pastilles vont ensemble : meme hauteur, memes bouts ronds */
+.topbar .icon-btn { width: 38px; height: 38px; border-radius: 50%; }
 .icon-btn-sm { width: 34px; height: 34px; border-radius: var(--r-sm); background: transparent; border-color: transparent; }
 
 /* ==========================================================================
@@ -642,7 +645,7 @@ button.live:active { transform: scale(0.95); }
   border-radius: var(--r-pill);
   background: var(--grad-accent);
   color: #fff;
-  font: 700 10.5px/19px var(--font-sans);
+  font: 700 11px/19px var(--font-sans);
   text-align: center;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px rgb(22 19 32 / 0.9), 0 4px 12px -2px rgb(var(--accent-rgb) / 0.9);

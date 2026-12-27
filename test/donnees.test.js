@@ -100,6 +100,18 @@ test("fin de tournee par l'API : le sac seulement, stock une fois, resume enregi
   assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM tours").get().n, 1);
 });
 
+test("« − » : le site sait s'il reste un colis compte a la main (bouton gris sinon)", async () => {
+  const aLaMain = async () => (await app.appel("/api/stats")).json.bySender[0].manual_count;
+  const appuie = async (sens) => (await app.appel(`/api/colis/quick-${sens}/A`, { methode: "POST", corps: {} })).status;
+  colis("A");
+  assert.equal(await aLaMain(), 0);
+  assert.equal(await appuie("remove"), 404, "une etiquette recue ne part jamais par ce bouton");
+  assert.equal(await appuie("add"), 200);
+  assert.equal(await aLaMain(), 1);
+  assert.equal(await appuie("remove"), 200);
+  assert.equal(await aLaMain(), 0);
+});
+
 // --- Montants ---------------------------------------------------------------------
 
 test("montants : arrondis au centime a l'ecriture et dans les totaux", async () => {
@@ -321,6 +333,42 @@ test("jours de Paris : changements d'heure et minuit", () => {
   assert.equal(lundiDe("2026-10-11"), "2026-10-05"); // un dimanche
   assert.equal(lundiDe("2026-10-05"), "2026-10-05");
   assert.equal(ajouteJours("2026-03-28", 2), "2026-03-30");
+});
+
+test("les dimanches entre deux jours : le meme compte qu'en les parcourant un par un", () => {
+  const { dimanchesEntre, ajouteJours, jourDeLaSemaine } = require("../src/dates");
+  for (let decalage = 0; decalage < 7; decalage += 1) {
+    const debut = ajouteJours("2026-12-24", decalage);
+    let dimanches = 0;
+    for (let n = 0; n < 40; n += 1) {
+      const fin = ajouteJours(debut, n);
+      if (jourDeLaSemaine(fin) === 0) dimanches += 1;
+      assert.equal(dimanchesEntre(debut, fin), dimanches, `${debut} -> ${fin}`);
+    }
+    assert.equal(dimanchesEntre(debut, ajouteJours(debut, -9)), 0, "un drop date dans le futur");
+  }
+});
+
+test("les gains par jour, semaine et mois retombent sur le calcul de la base, minuit, dimanche et changement d'heure compris", () => {
+  const { BUSINESS_DAY_SQL } = require("../src/db/sql");
+  const ids = Array.from({ length: 60 }, () => colis("A", { sansFichier: true }));
+  db.dropAll();
+  const pose = db.db.prepare("UPDATE colis SET dropped_at = ?, price = ? WHERE id = ?");
+  // toutes les 5 h 20 autour du passage a l'heure d'hiver (25 octobre 2026)
+  ids.forEach((id, i) => pose.run(new Date(Date.UTC(2026, 9, 19) + i * 320 * 60000).toISOString().slice(0, 19).replace("T", " "), 4 + (i % 7) * 0.35, id));
+  const attendus = db.db
+    .prepare(`SELECT ${BUSINESS_DAY_SQL} AS date, ROUND(SUM(price), 2) AS value, COUNT(*) AS count FROM colis WHERE status = 'dropped' GROUP BY date ORDER BY date`)
+    .all()
+    .map((l) => ({ ...l }));
+  const total = (liste) => [Math.round(liste.reduce((s, x) => s + x.value * 100, 0)), liste.reduce((s, x) => s + x.count, 0)];
+  assert.deepEqual(db.getDailySeries().days.filter((j) => j.count), attendus);
+  assert.deepEqual(total(db.getWeeklySeries().weeks), total(attendus));
+  assert.deepEqual(total(db.getMonthlySeries().months), total(attendus));
+  assert.equal(db.getBestDay().value, Math.max(...attendus.map((j) => j.value)));
+  // une date illisible ne fait pas tomber les graphiques
+  pose.run("bientot", 4, ids[0]);
+  pose.run(null, 4, ids[1]);
+  assert.equal(total(db.getWeeklySeries().weeks)[1], ids.length - 2);
 });
 
 test("jour comptable : un drop de samedi soir tard compte samedi, un dimanche passe au lundi", () => {

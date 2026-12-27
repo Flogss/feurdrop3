@@ -77,6 +77,7 @@
 
 .hero-figure { position: relative; display: flex; align-items: baseline; gap: 10px; margin-top: 12px; }
 .hero-value {
+  padding-right: 0.06em;
   position: relative;
   font: 740 64px/0.95 var(--font-display);
   letter-spacing: -0.05em;
@@ -156,6 +157,7 @@
 .summary-close { grid-area: close; margin: -4px -6px 0 0; color: var(--text-3); }
 .tour-rate { grid-area: rate; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-top: 16px; }
 .tour-rate-hour {
+  padding-right: 0.06em;
   font: 720 32px/1 var(--font-display);
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
@@ -209,8 +211,10 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
 .metric-value {
   position: relative;
   max-width: 100%;
-  font: 700 27px/1.05 var(--font-display);
-  letter-spacing: -0.035em;
+  /* hauteur de ligne fixe : un montant long passe en plus petit sans decaler
+     la ligne du dessous par rapport a la carte voisine */
+  font: 700 27px/30px var(--font-display);
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -219,6 +223,7 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
 .metric .delta { top: 9px; right: 9px; height: 24px; padding: 0 9px; font-size: 12px; line-height: 24px; }
 .metric-money .metric-value,
 .metric-feature .metric-value {
+  padding-right: 0.06em;
   background: var(--grad-money);
   -webkit-background-clip: text;
   background-clip: text;
@@ -238,7 +243,7 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
   border: 1px solid var(--line);
 }
 .poids-value {
-  font: 720 24px/30px var(--font-display);
+  font: 720 clamp(19px, 6.4vw, 24px)/30px var(--font-display);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -250,16 +255,18 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
   margin: 8px -12px -8px;
   padding: 0 12px 8px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
 }
 .lrow.poids { flex: none; flex-wrap: wrap; }
-.poids-colis { flex: 1 0 100%; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--text-2); }
+/* le detail s'aligne sous le nom (pastille 38 px + 12), le point du
+   transporteur au milieu de la pastille */
+.poids-colis { flex: 1 0 100%; display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--text-2); }
 .poids-colis li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .poids-colis b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.poids-colis .carrier-dot { width: 8px; height: 8px; margin: 0 4px; }
-.poids-colis .is-drope { padding-left: 24px; color: var(--text-3); }
+.poids-colis .carrier-dot { width: 8px; height: 8px; margin: 0 19px 0 15px; }
+.poids-colis .is-drope { padding-left: 50px; color: var(--text-3); }
 .poids-colis .is-drope b { color: inherit; }
+/* au telephone, la place va au montant et au poids */
+@media (max-width: 479px) { .poids-dropes { display: none; } }
 .poids-prix { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .stepper {
@@ -287,8 +294,9 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
   transition: background-color var(--t-2) var(--ease-out), color var(--t-2), transform var(--t-3) var(--ease-spring);
 }
 .step .icon { position: relative; z-index: 1; width: 18px; height: 18px; stroke-width: 2; }
-.step:active { transform: scale(0.84); background: rgb(var(--accent-rgb) / 0.2); color: #fff; transition-duration: 60ms; }
-@media (hover: hover) { .step:hover { background: rgb(255 255 255 / 0.07); color: var(--text); } }
+.step:active:not(:disabled) { transform: scale(0.84); background: rgb(var(--accent-rgb) / 0.2); color: #fff; transition-duration: 60ms; }
+.step:disabled { opacity: 0.32; cursor: not-allowed; }
+@media (hover: hover) { .step:hover:not(:disabled) { background: rgb(255 255 255 / 0.07); color: var(--text); } }
 
 /* --- Transporteurs ----------------------------------------------------------- */
 
@@ -315,6 +323,10 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
 }
 .lrow.carrier { padding-left: 14px; }
 .lrow.carrier .carrier-dot { margin-right: 2px; }
+/* speciaux et poids : le detail par transporteur passe a la ligne, entier */
+.lrow.carrier .lrow-sub { white-space: normal; text-wrap: pretty; }
+/* « Dropper » et « Choisir... » : une seule colonne de boutons */
+.lrow.carrier > .btn { min-width: 88px; }
 /* la part de ce transporteur dans le sac */
 .share {
   height: 4px;
@@ -373,6 +385,12 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
 @property --bas { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
 .senders-card .card-head h2 { display: inline-flex; align-items: baseline; gap: 6px; }
+/* au telephone, titre et boutons tiennent sur une ligne : le compte est deja
+   dans « Tous », juste en dessous */
+@media (max-width: 479px) {
+  #sender-meta { display: none; }
+  .senders-card .btn-ghost { padding: 0 8px; }
+}
 /* les en-tetes de « A poster » et « Expediteurs » sur la meme ligne, au pixel */
 .carriers-card > .card-head, .senders-card > .card-head { min-height: 36px; }
 .senders-tools { display: flex; gap: 8px; margin: 2px 0 8px; }
@@ -448,6 +466,7 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
   cursor: pointer;
   transition: background-color var(--t-3) var(--ease-out), color var(--t-2), box-shadow var(--t-3) var(--ease-out);
 }
+@media (pointer: coarse) { .segmented .seg { height: 36px; } }
 .segmented .seg b { font-weight: 650; color: var(--text-3); font-variant-numeric: tabular-nums; transition: color var(--t-2); }
 .segmented .seg.is-on {
   background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.32), rgb(var(--accent-rgb) / 0.18));
@@ -474,6 +493,21 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
 .sender:not(.a-poster) .avatar { opacity: 0.7; }
 
 .senders-scroll { position: relative; }
+/* une liste qui defile dans sa carte ou sa feuille : ses bords s'estompent
+   tant qu'il reste a voir de ce cote (bordsEstompes, 00-base.js) */
+.senders-scroll, .poids-rows, .tour-groupes, .depot-sheet-contenu {
+  --haut: 0px;
+  --bas: 0px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--haut), #000 calc(100% - var(--bas)), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 var(--haut), #000 calc(100% - var(--bas)), transparent 100%);
+  transition: --haut 200ms, --bas 200ms;
+}
+.a-haut:is(.senders-scroll, .poids-rows, .tour-groupes, .depot-sheet-contenu) { --haut: 22px; }
+.a-bas:is(.senders-scroll, .poids-rows, .tour-groupes, .depot-sheet-contenu) { --bas: 30px; }
+.senders-scroll, .poids-rows { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.16) transparent; }
+:is(.senders-scroll, .poids-rows)::-webkit-scrollbar { width: 8px; }
+:is(.senders-scroll, .poids-rows)::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 8px; background: rgb(255 255 255 / 0.14) padding-box; }
+:is(.senders-scroll, .poids-rows)::-webkit-scrollbar-thumb:hover { background-color: rgb(255 255 255 / 0.24); }
 .senders-scroll > .list { padding: 0 2px; }
 @media (max-width: 479px) {
   .senders-tools { flex-direction: column; }
@@ -527,8 +561,8 @@ button.metric:active { transform: scale(0.97); transition-duration: 80ms; }
 .tool-icon-blue { --c: var(--info-rgb); }
 .tool-icon-gold { --c: var(--special-rgb); }
 .tool-text { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.tool-title { font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tool-sub { font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-title { font-size: 15.5px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.tool-sub { font-size: 13px; line-height: 1.35; color: var(--text-3); text-wrap: pretty; overflow-wrap: anywhere; }
 .tool-badge {
   position: relative;
   z-index: 1;
@@ -565,7 +599,10 @@ a.tool { text-decoration: none; }
   gap: 12px 16px;
   margin: 4px 0 16px;
 }
+/* (la marge a droite : serre, le texte depasse un peu de sa boite, et le
+   degrade rognait la derniere lettre) */
 .page-head h1 {
+  padding-right: 0.06em;
   font: 760 32px/1.08 var(--font-display);
   letter-spacing: -0.04em;
   background: var(--grad-text);

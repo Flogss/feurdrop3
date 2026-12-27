@@ -13,8 +13,12 @@
   const $ = (id) => document.getElementById(id);
   const jeton = location.pathname.split("/").filter(Boolean).pop() || "";
   const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const nf = new Intl.NumberFormat("fr-FR");
-  const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+  const nombreFr = (options) => {
+    const f = new Intl.NumberFormat("fr-FR", options);
+    return { format: (n) => f.format(n).replace(/\u202f/g, "\u00a0") };
+  };
+  const nf = nombreFr();
+  const nf1 = nombreFr({ maximumFractionDigits: 1 });
   const pluriel = (n, un, plusieurs) => `${nf.format(n)} ${n > 1 ? plusieurs : un}`;
   const RAFRAICHISSEMENT_MS = 60000;
   const CONNUS = new Set(["MR", "LP", "CHRONO", "UPS", "DPD", "GLS", "DHL"]);
@@ -40,6 +44,12 @@
     return avecAnnee ? `${t} ${String(d.getUTCFullYear()).slice(2)}` : t;
   };
   const moisLong = (m) => moisDe(m).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
+  // « octobre – décembre 2026 » : l'annee une seule fois quand c'est la meme
+  const plageMois = (a, b) => {
+    if (a.mois === b.mois) return moisLong(a.mois);
+    const memeAnnee = a.mois.slice(0, 4) === b.mois.slice(0, 4);
+    return `${memeAnnee ? moisLong(a.mois).slice(0, -5) : moisLong(a.mois)} – ${moisLong(b.mois)}`;
+  };
 
   // Un compteur qui roule jusqu'a sa valeur (et s'allume pendant qu'il compte).
   function compte(el, cible, { delai = 0, format = nombre, duree = 1100 } = {}) {
@@ -83,8 +93,7 @@
 
   // --- La courbe (comme celle des revenus du dashboard) -------------------------------
   let uidGraphe = 0;
-  const ESPACEMENT = 72;
-  const MARGE = 36;
+  const ESPACEMENT = 72; // largeur visee d'une colonne
   const HAUTEUR = 230;
 
   function echantillons(points, plancher, parSegment = 18) {
@@ -145,11 +154,11 @@
     const H = HAUTEUR, haut = 38, bas = 38;
     const plotH = H - haut - bas;
     const baseY = H - bas;
-    const W = Math.max(MARGE * 2 + (items.length - 1) * ecart, 320);
+    const W = items.length * ecart;
     const max = Math.max(...items.map((i) => i.value), 1);
     const record = items.reduce((m, it, i) => (it.value > items[m].value ? i : m), 0);
     const uid = uidGraphe++;
-    const points = items.map((it, i) => ({ x: MARGE + i * ecart, y: baseY - (it.value / max) * plotH * 0.9 }));
+    const points = items.map((it, i) => ({ x: (i + 0.5) * ecart, y: baseY - (it.value / max) * plotH * 0.9 }));
     const cache = anime ? " cache" : "";
     const ronds = items
       .map((it, i) => {
@@ -236,6 +245,7 @@
     };
     if (reduit) return fin();
     const x0 = Math.max(0, (piste.closest(".chart-scroll")?.scrollLeft || 0) - 12);
+    const x1 = points[points.length - 1].x; // la lumiere s'arrete sur le dernier point
     points.forEach((p, i) => p.x < x0 && montre(i, false));
     const ech = geo.ech;
     const yA = (x) => {
@@ -253,7 +263,7 @@
     const t0 = performance.now();
     const pas = (now) => {
       const p = Math.min((now - t0) / duree, 1);
-      const hx = x0 + (W - x0) * easeInOutCubic(p);
+      const hx = x0 + (x1 - x0) * easeInOutCubic(p);
       clip.setAttribute("width", hx);
       tete.setAttribute("transform", `translate(${hx} ${yA(hx)})`);
       scan.setAttribute("y1", -yA(hx) + 28);
@@ -270,13 +280,13 @@
     const H = HAUTEUR, haut = 38, bas = 38;
     const plotH = H - haut - bas;
     const baseY = H - bas;
-    const largeurBarre = Math.min(ecart * 0.46, 34);
-    const W = Math.max(MARGE * 2 + (items.length - 1) * ecart, 320);
+    const largeurBarre = Math.min(ecart * 0.46, 56);
+    const W = items.length * ecart;
     const max = Math.max(...items.map((i) => i.value), 1);
     const record = items.reduce((m, it, i) => (it.value > items[m].value ? i : m), 0);
     const uid = uidGraphe++;
     const barres = items.map((it, i) => ({
-      x: MARGE + i * ecart,
+      x: (i + 0.5) * ecart,
       h: Math.max((it.value / max) * plotH * 0.9, it.value > 0 ? 4 : 0),
       best: i === record && it.value > 0,
     }));
@@ -348,7 +358,7 @@
       return;
     }
     const conteneur = piste.closest(".chart-scroll");
-    const premiere = Math.max(0, Math.floor(((conteneur?.scrollLeft || 0) - MARGE) / (conteneur?._ecart || ESPACEMENT)));
+    const premiere = Math.max(0, Math.floor((conteneur?.scrollLeft || 0) / (conteneur?._ecart || ESPACEMENT)));
     const t0 = performance.now();
     const pas = (now) => {
       let fini = true;
@@ -369,17 +379,18 @@
   }
 
   // --- Defilement des graphiques ------------------------------------------------------------
-  // peu de points sur un grand ecran : on les ecarte ; beaucoup : on defile
+  // La largeur d'une colonne : toujours un nombre entier de colonnes a l'ecran,
+  // aucun libelle coupe. Peu de points se partagent la largeur ; au-dela, on defile.
   function ecartPour(conteneur, n) {
     const largeur = conteneur.clientWidth;
-    if (!largeur || n < 2) return ESPACEMENT;
-    return Math.min(Math.max(ESPACEMENT, (largeur - MARGE * 2) / (n - 1)), ESPACEMENT * 2.2);
+    if (!largeur) return ESPACEMENT;
+    return largeur / Math.min(n, Math.max(1, Math.round(largeur / ESPACEMENT)));
   }
 
   function visibles(conteneur, n) {
     const pas = conteneur._ecart || ESPACEMENT;
-    const a = Math.min(n - 1, Math.max(0, Math.ceil((conteneur.scrollLeft - MARGE) / pas - 0.001)));
-    const b = Math.min(n - 1, Math.floor((conteneur.scrollLeft + conteneur.clientWidth - MARGE) / pas + 0.001));
+    const a = Math.min(n - 1, Math.max(0, Math.ceil(conteneur.scrollLeft / pas - 0.501)));
+    const b = Math.min(n - 1, Math.floor((conteneur.scrollLeft + conteneur.clientWidth) / pas - 0.499));
     return [a, Math.max(a, b)];
   }
 
@@ -509,7 +520,7 @@
     graphe(
       "st-jours",
       "st-jours-plage",
-      d.jours.map((j) => ({ value: j.colis, label: JOURS[jourDe(j.date).getUTCDay()], titre: jourLong(j.date), date: j.date })),
+      d.jours.map((j) => ({ value: j.colis, label: `${JOURS[jourDe(j.date).getUTCDay()]} ${Number(j.date.slice(8))}`, titre: jourLong(j.date), date: j.date })),
       { type: "courbe", anime, riche, plage: (a, b) => `${jourCourt(a.date)} – ${jourCourt(b.date)}` }
     );
     graphe(
@@ -522,7 +533,7 @@
       "st-mois",
       "st-mois-plage",
       d.mois.map((m, i) => ({ value: m.colis, label: moisCourt(m.mois, i === 0 || m.mois.endsWith("-01")), titre: moisLong(m.mois), mois: m.mois })),
-      { type: "barres", anime, riche, plage: (a, b) => (a.mois === b.mois ? moisLong(a.mois) : `${moisLong(a.mois)} – ${moisLong(b.mois)}`) }
+      { type: "barres", anime, riche, plage: plageMois }
     );
     rendPodium(d, anime);
     rendTransporteurs(d, anime);

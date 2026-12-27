@@ -566,21 +566,11 @@ function ouvreChoixImpression() {
   // chaque fois : toutes (la file a pu changer depuis)
   impChoix.quantites = new Map();
   rendChoixImpression();
-  const couche = $("imp-choix-sheet");
-  couche.classList.remove("closing");
-  couche.hidden = false;
-  haptique();
-  requestAnimationFrame(() => $("imp-choix-imprimer").focus({ preventScroll: true }));
+  ouvreFeuille($("imp-choix-sheet"), $("imp-choix-imprimer"));
 }
 
 function fermeChoixImpression() {
-  const couche = $("imp-choix-sheet");
-  if (couche.hidden) return;
-  couche.classList.add("closing");
-  setTimeout(() => {
-    couche.hidden = true;
-    couche.classList.remove("closing");
-  }, prefersReducedMotion ? 0 : 260);
+  fermeFeuille($("imp-choix-sheet"));
 }
 
 function rendChoixImpression() {
@@ -675,9 +665,6 @@ $("imp-choix-tout").addEventListener("click", () => {
 });
 $("imp-choix-sheet").addEventListener("click", (e) => {
   if (e.target.closest("[data-imp-choix-fermer]")) fermeChoixImpression();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") fermeChoixImpression();
 });
 $("imp-choix-imprimer").addEventListener("click", () => {
   const categories = impChoix.categories.map((c) => c.cle).filter((c) => impChoix.selection.has(c));

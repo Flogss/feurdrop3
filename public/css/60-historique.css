@@ -4,7 +4,13 @@
    la nature (recu, drop, impression...), a droite le montant et l'heure.
    ========================================================================== */
 
-.journal-card .card-head { flex-wrap: wrap; row-gap: 10px; }
+.journal-card .card-head { flex-wrap: wrap; row-gap: 10px; margin-bottom: 18px; }
+/* au telephone, les cinq filtres se partagent la largeur : aucun n'est coupe */
+@media (max-width: 479px) {
+  .journal-card .journal-filtres { width: 100%; gap: 0; }
+  .journal-card .journal-filtre { flex: 1 1 auto; padding: 0 6px; }
+  .journal-ligne .journal-titre, .journal-ligne .journal-detail { white-space: normal; text-wrap: pretty; }
+}
 .journal-filtres {
   display: flex;
   gap: 4px;
@@ -18,8 +24,8 @@
 .journal-filtres::-webkit-scrollbar { display: none; }
 .journal-filtre {
   flex-shrink: 0;
-  height: 28px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 13px;
   border: 0;
   border-radius: var(--r-pill);
   background: transparent;
@@ -79,7 +85,6 @@
 
 /* le bouton du dashboard qui y mene */
 .tool-icon-violet { --c: var(--violet-400); }
-#historique-link-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .journal-ligne.k-recu, .journal-ligne.k-ajout { --c: var(--violet-400); }
 .journal-ligne.k-drop { --c: var(--teal-rgb); }

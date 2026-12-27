@@ -51,20 +51,11 @@ function heureParDefaut() {
 function ouvreHeuresDrop() {
   editeHeure(null);
   rendListeHeures();
-  const couche = $("heure-drop-sheet");
-  couche.classList.remove("closing");
-  couche.hidden = false;
-  haptique();
+  ouvreFeuille($("heure-drop-sheet"));
 }
 
 function fermeHeuresDrop() {
-  const couche = $("heure-drop-sheet");
-  if (couche.hidden) return;
-  couche.classList.add("closing");
-  setTimeout(() => {
-    couche.hidden = true;
-    couche.classList.remove("closing");
-  }, prefersReducedMotion ? 0 : 260);
+  fermeFeuille($("heure-drop-sheet"));
 }
 
 function rendListeHeures() {
@@ -195,9 +186,6 @@ $("hd-secondaire").addEventListener("click", () => {
 });
 $("heure-drop-sheet").addEventListener("click", (e) => {
   if (e.target.closest("[data-hd-fermer]")) fermeHeuresDrop();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") fermeHeuresDrop();
 });
 
 // au lancement, quelle que soit la page ouverte (le dashboard les relit ensuite)

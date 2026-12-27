@@ -113,15 +113,16 @@ function renderSuiviSummary(summary) {
       const boutons = r
         ? `<div class="suivi-relance">
             ${r.count > 0 && r.count < r.tous ? `<button class="btn btn-sm btn-ghost" data-recheck="${cle}" type="button"
-              title="Revérifier ceux qui ont bougé depuis moins d'une semaine">${ico("refresh")}<span>Récents (${entier(r.count)})</span></button>` : ""}
+              title="Revérifier ceux qui ont bougé depuis moins d'une semaine">${ico("refresh")}<span>Récents <b>${entier(r.count)}</b></span></button>` : ""}
             <button class="btn btn-sm btn-ghost" data-recheck="${cle}" data-tout="1" type="button"
-              title="Revérifier tous, même sans mouvement depuis une semaine">${ico("refresh")}<span>Tous (${entier(r.tous)})</span></button>
+              title="Revérifier tous, même sans mouvement depuis une semaine">${ico("refresh")}<span>Tous <b>${entier(r.tous)}</b></span></button>
           </div>`
         : "";
       return `<div class="lrow lrow-pick ${ms(m.milestone)}" data-suivi-statut="${cle}" data-key="${cle}" role="button" tabindex="0">
         <span class="ms-dot"></span>
-        <div class="lrow-main"><div class="lrow-title">${escapeHtml(m.milestoneLabel)}</div>${boutons}</div>
+        <div class="lrow-main"><div class="lrow-title">${escapeHtml(m.milestoneLabel)}</div></div>
         <div class="lrow-actions"><span class="ms-count">${entier(m.count)}</span>${ico("chevron-right", "lrow-chev")}</div>
+        ${boutons}
       </div>`;
     },
   });
@@ -262,18 +263,15 @@ async function loadSuiviRows(reset = false) {
   rendListe($("suivi-rows"), suiviState.rows, {
     cle: (r) => r.tracking_number,
     videHtml: vide("inbox", "Aucun numéro"),
-    html: (r) => {
-      const i = suiviState.rows.indexOf(r);
-      return `<div class="lrow ${ms(r.milestone)}" data-key="${escapeAttr(r.tracking_number)}">
+    html: (r, i) => `<div class="lrow ${ms(r.milestone)}" data-key="${escapeAttr(r.tracking_number)}">
         <span class="ms-dot"></span>
         <div class="lrow-main">
           <div class="lrow-title suivi-row-num">${escapeHtml(r.tracking_number)}</div>
           ${suiviState.cible.params.statut ? `<div class="lrow-sub">${escapeHtml(r.last_label || "(sans libellé)")}</div>` : ""}
-          <div class="lrow-sub">Actualisé ${suiviDate(r.last_event_at)}${r.depot_at ? ` · <span title="${escapeAttr(r.depot_label || "")}">${suiviDepot(r)}</span>` : ""}</div>
+          <div class="lrow-sub suivi-row-dates"><span>Actualisé ${suiviDate(r.last_event_at)}</span>${r.depot_at ? `<span title="${escapeAttr(r.depot_label || "")}">${suiviDepot(r)}</span>` : ""}</div>
         </div>
         <button class="btn btn-icon btn-sm btn-ghost" data-suivi-copy="${i}" type="button" aria-label="Copier ${escapeAttr(r.tracking_number)}">${ico("copy")}</button>
-      </div>`;
-    },
+      </div>`,
   });
 }
 
@@ -297,19 +295,7 @@ function suiviLine(row) {
 }
 
 async function copyText(text, button, message = "Copié") {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch (err) {
-    // clipboard refuse hors HTTPS : on retombe sur la vieille methode
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    document.execCommand("copy");
-    area.remove();
-  }
+  if (!(await copie(text))) return toast("Copie impossible", "error");
   fait(button);
   haptique();
   toast(message);
@@ -328,17 +314,20 @@ async function toutesLesLignes() {
   return (await fetchJSON(`/api/suivi/label?${paramsDetail({ tout: 1, limit: suiviState.total })}`)).rows;
 }
 
-$("suivi-copy-all").addEventListener("click", async (e) => {
-  const bouton = e.currentTarget;
-  const rows = await toutesLesLignes();
-  copyText(rows.map(suiviLine).join("\n"), bouton, pluriel(rows.length, "ligne copiée", "lignes copiées"));
-});
-
-$("suivi-copy-numbers").addEventListener("click", async (e) => {
-  const bouton = e.currentTarget;
-  const rows = await toutesLesLignes();
-  copyText(rows.map((r) => r.tracking_number).join("\n"), bouton, pluriel(rows.length, "numéro copié", "numéros copiés"));
-});
+function copieListe(bouton, ligne, un, des) {
+  const rows = toutesLesLignes();
+  const copiee = copie(rows.then((liste) => liste.map(ligne).join("\n")));
+  return agir(
+    bouton,
+    async () => {
+      if (!(await copiee)) throw new Error("Copie impossible");
+      return pluriel((await rows).length, un, des);
+    },
+    { succes: (texte) => texte }
+  );
+}
+$("suivi-copy-all").addEventListener("click", (e) => copieListe(e.currentTarget, suiviLine, "ligne copiée", "lignes copiées"));
+$("suivi-copy-numbers").addEventListener("click", (e) => copieListe(e.currentTarget, (r) => r.tracking_number, "numéro copié", "numéros copiés"));
 
 $("settings-link").addEventListener("click", () => switchView("colis"));
 $("settings-back").addEventListener("click", () => switchView("dashboard"));

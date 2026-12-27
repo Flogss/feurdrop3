@@ -67,7 +67,7 @@ async function loadDebts() {
   rendRepliable("debts-rows", rows, {
     nom: (d) => d.sender_name,
     cle: (d) => d.sender_name,
-    videHtml: vide("check", "Personne ne vous doit rien", "", true),
+    videHtml: vide("check", "Personne ne te doit rien", "", true),
     html: (d) => `
       <div class="lrow" data-key="${escapeAttr(d.sender_name)}">
         ${avatar(d.sender_name)}
@@ -167,22 +167,13 @@ function renderPortails(rows) {
   });
 }
 
-async function copieTexte(texte) {
-  try {
-    await navigator.clipboard.writeText(texte);
-    return true;
-  } catch {
-    // Safari refuse parfois apres un appel reseau : la feuille de partage
-    if (navigator.share) {
-      try {
-        await navigator.share({ url: texte });
-        return true;
-      } catch {
-        return false;
-      }
-    }
-    return false;
-  }
+// Cree (ou remplace) le lien d'un expediteur, et le copie dans le meme appui.
+async function creeLien(id) {
+  const cree = postJSON(`/api/senders/${id}/portail`);
+  const copiee = copie(cree.then(lienPortail)).catch(() => false);
+  await cree;
+  await loadSenders();
+  return copiee;
 }
 
 document.addEventListener("click", async (e) => {
@@ -192,7 +183,7 @@ document.addEventListener("click", async (e) => {
 
   if (d.portailCopie) {
     haptique();
-    if (await copieTexte(d.portailCopie)) {
+    if (await copie(d.portailCopie)) {
       fait(b);
       toast(`Lien de ${d.name} copié`);
     } else {
@@ -205,11 +196,8 @@ document.addEventListener("click", async (e) => {
     return agir(
       b,
       async () => {
-        const s = await postJSON(`/api/senders/${d.portailCree}/portail`);
-        await loadSenders();
-        const lien = lienPortail(s);
-        if (lien && (await copieTexte(lien))) return `Espace de ${d.name} créé · lien copié`;
-        return `Espace de ${d.name} créé`;
+        const copiee = await creeLien(d.portailCree);
+        return `Espace de ${d.name} créé${copiee ? " · lien copié" : ""}`;
       },
       { succes: (texte) => texte, eclats: true }
     );
@@ -225,11 +213,8 @@ document.addEventListener("click", async (e) => {
     return agir(
       b,
       async () => {
-        const s = await postJSON(`/api/senders/${d.portailRegenere}/portail`);
-        await loadSenders();
-        const lien = lienPortail(s);
-        if (lien && (await copieTexte(lien))) return "Nouveau lien copié · l'ancien ne marche plus";
-        return "Nouveau lien créé · l'ancien ne marche plus";
+        const copiee = await creeLien(d.portailRegenere);
+        return `Nouveau lien ${copiee ? "copié" : "créé"} · l'ancien ne marche plus`;
       },
       { succes: (texte) => texte }
     );
@@ -312,7 +297,7 @@ function updateMergeButtonState() {
 // Les colis payes au kilo : ce qu'il reste a faire, ce que ca rapporte, et le
 // total a demander a chaque expediteur.
 
-const nfKilos = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const nfKilos = nombreFr({ maximumFractionDigits: 2 });
 const kilos = (g) => `${nfKilos.format((Number(g) || 0) / 1000)} kg`;
 const transporteurPoids = (code) => (code === "BJ" ? "BJ" : CARRIER_LABELS[code] || code);
 let poidsParExpediteur = [];
@@ -333,12 +318,14 @@ async function loadPoids() {
     videHtml: vide("check", "Aucun poids à faire", "Écris « 5 kg » dans la légende du fichier, ou réponds-lui /poids 5."),
     html: (e) => {
       const nom = escapeAttr(e.sender_name);
+      // plus rien a faire : le detail repeterait le total, un mot suffit
+      const toutDrope = !e.a_faire.length;
       return `
       <div class="lrow poids" data-key="${nom}">
         ${avatar(e.sender_name)}
         <div class="lrow-main">
           <div class="lrow-title" title="${nom}">${escapeHtml(e.sender_name)}</div>
-          <div class="lrow-sub">${e.owed ? `<span class="debt">${euro(e.owed)}</span> · ${kilos(e.poids_g)}` : "Rien à payer"}</div>
+          <div class="lrow-sub">${e.owed ? `<span class="debt">${euro(e.owed)}</span> · ${kilos(e.poids_g)}` : "Rien à payer"}${toutDrope ? `<span class="poids-dropes"> · ${pluriel(e.dropes.count, "déjà dropé", "déjà dropés")}</span>` : ""}</div>
         </div>
         ${
           e.owed
@@ -346,14 +333,14 @@ async function loadPoids() {
                <button class="btn btn-sm btn-tinted" data-poids-paye="${nom}" type="button">Payé</button>`
             : ""
         }
-        <ul class="poids-colis">
+        ${toutDrope ? "" : `<ul class="poids-colis">
           ${e.a_faire
             .map(
               (c) => `<li class="carrier" data-carrier="${escapeAttr(c.carrier)}"><span class="carrier-dot"></span><b>${kilos(c.poids_g)}</b><span>${escapeHtml(transporteurPoids(c.carrier))}</span><span class="poids-prix">${c.paye ? "payé" : euro(c.owed)}</span></li>`
             )
             .join("")}
           ${e.dropes.count ? `<li class="is-drope"><b>${kilos(e.dropes.poids_g)}</b><span>${pluriel(e.dropes.count, "déjà dropé", "déjà dropés")}</span><span class="poids-prix">${euro(e.dropes.owed)}</span></li>` : ""}
-        </ul>
+        </ul>`}
       </div>`;
     },
   });
@@ -373,7 +360,7 @@ $("poids-rows").addEventListener("click", async (ev) => {
 
   if (b.dataset.poidsCopie !== undefined) {
     haptique();
-    if (await copieTexte(textePoids(e))) {
+    if (await copie(textePoids(e))) {
       fait(b);
       toast(`Total de ${e.sender_name} copié`);
     } else {
@@ -488,7 +475,7 @@ function rendPassePas(v) {
   $("passe-pas-destinataires").innerHTML = personnes.length
     ? personnes
         .map(
-          (p) => `<label class="passe-pas-case"><input type="checkbox" value="${escapeAttr(p.id)}"${coches.has(p.id) ? " checked" : ""} />
+          (p) => `<label class="passe-pas-case"><input class="check" type="checkbox" value="${escapeAttr(p.id)}"${coches.has(p.id) ? " checked" : ""} />
             <span>${escapeHtml(p.nom)} · ${escapeHtml(p.id)}</span></label>`
         )
         .join("")

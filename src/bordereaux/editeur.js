@@ -542,7 +542,9 @@ async function exporte(colisId, modele, { telecharge, codesLus }) {
   verifieCodes(propre, colis, codesLus);
   const lus = new Map(codesLus.map((c) => [c.id, c]));
   for (const p of propre.pages) for (const e of p.elements) if (e.type === "code" && e.reecrit) e.orientation = angleDroit(lus.get(e.codeId)?.orientation);
-  const fichier = await telecharge(colis.file_id);
+  const fichier = await telecharge(colis.file_id).catch((err) => {
+    throw new ErreurEditeur(`Fichier inaccessible : ${err.message}`, 502);
+  });
   const nom = String(colis.file_name || `etiquette-${colis.id}`).replace(/\.[a-z0-9]{2,5}$/i, "");
   const { pdf, modifications } = await exportePdf(fichier.octets, propre, { titre: nom });
   return { pdf, nom: `${nom}-modifie.pdf`, modifications };

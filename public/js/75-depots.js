@@ -397,7 +397,7 @@ function ligneDepot(l) {
         <span class="depot-sous">${horsDelai ? `<span class="depot-hors-delai">hors délai</span> · ` : ""}${escapeHtml(depotStatutTransporteur(l))}${c.suite ? ` · ${escapeHtml(c.suite.retour ? "retour" : c.suite.etape === "delivered" ? "livré" : "suite")}` : c.livre ? " · livré" : ""}</span>
       </div>
       <div class="depot-cell depot-evenement">
-        <span class="depot-evenement-texte">${dernier ? escapeHtml(dernier.statut) : manuel && !c.constat ? "À constater sur la page officielle" : "—"}</span>
+        <span class="depot-evenement-texte">${dernier ? escapeHtml(dernier.statut) : manuel && !c.constat ? "À constater sur la page officielle" : ""}</span>
         <span class="depot-sous">${dernier ? `${depotHeureTransporteur(dernier.le, dernier.jourSeul)}${dernier.lieu ? ` · ${escapeHtml(dernier.lieu)}` : ""}` : escapeHtml(c.raison)}</span>
       </div>
       <div class="depot-cell depot-verifie">
@@ -760,7 +760,7 @@ function rendDetailDepot(d) {
   // retire de la liste (numero inconnu) : on le dit d'abord, le verdict suit
   const tete = d.retire
     ? `<span class="depot-badge cat-${d.retire.incorrect ? "incorrect" : "retire"}">${ico(d.retire.incorrect ? "x" : "inbox")}${d.retire.incorrect ? "Numéro incorrect · retiré de la liste" : "Retiré de la liste"}</span>
-      <p class="depot-detail-raison">${escapeHtml(d.retire.motif || "Retiré de la file de contrôle")}. Le colis et son étiquette sont gardés ; « Vérifier maintenant » le remet en contrôle.</p>`
+      <p class="depot-detail-raison">${escapeHtml(d.retire.motif || "Retiré de la file de contrôle")}. Le colis et son étiquette sont gardés ; « Vérifier » le remet en contrôle.</p>`
     : `<span class="depot-badge cat-${escapeAttr(c.categorie)}">${ico(DEPOTS_ICONES[c.categorie] || "info")}${escapeHtml(c.libelle)}</span>${redropPuce(d)}
       <p class="depot-detail-raison">${escapeHtml(c.raison)}</p>`;
   const redrop = d.redrop?.enAttente
@@ -808,7 +808,6 @@ function rendDetailDepot(d) {
 }
 
 async function ouvreDetailDepot(colisId) {
-  const couche = $("depot-sheet");
   try {
     const d = await fetchJSON(`/api/depots/${colisId}`);
     rendDetailDepot(d);
@@ -816,20 +815,12 @@ async function ouvreDetailDepot(colisId) {
     toast(err.message || "Détail indisponible", "error");
     return;
   }
-  couche.classList.remove("closing");
-  couche.hidden = false;
-  haptique();
+  ouvreFeuille($("depot-sheet"));
 }
 
 function fermeDetailDepot() {
-  const couche = $("depot-sheet");
   depotsEtat.serie = null;
-  if (couche.hidden) return;
-  couche.classList.add("closing");
-  setTimeout(() => {
-    couche.hidden = true;
-    couche.classList.remove("closing");
-  }, prefersReducedMotion ? 0 : 260);
+  fermeFeuille($("depot-sheet"));
 }
 
 // « Vérifier » : une lecture tout de suite (le serveur refuse poliment si La
@@ -858,9 +849,6 @@ $("depots-lignes").addEventListener("click", (e) => {
 });
 $("depot-sheet").addEventListener("click", (e) => {
   if (e.target.closest("[data-depot-fermer]")) fermeDetailDepot();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") fermeDetailDepot();
 });
 $("depot-verifier-un").addEventListener("click", (e) => {
   const id = depotsEtat.detail?.colisId;

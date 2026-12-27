@@ -171,6 +171,22 @@ test("export : la valeur d'un code d'origine est protegee, un code ajoute au for
   assert.equal((await exporte(colis.id, faux)).status, 422);
 });
 
+test("export : Telegram ne donne plus le fichier, la page dit pourquoi (pas « Erreur interne »)", async () => {
+  const { colis } = colisAvecFichier(await etiquettePdf([PAGE]));
+  const modele = { pages: [{ page: 1, elements: [{ id: "t", type: "texte", x: 20, y: 20, l: 120, h: 24, texte: "A", taille: 11, police: "Helvetica", couleur: "#000000" }] }] };
+  const raisons = [
+    [400, "Bad Request: wrong file_id or the file is temporarily unavailable", /introuvable sur Telegram$/],
+    [400, "Bad Request: file is too big", /trop lourd/],
+  ];
+  for (const [status, description, attendu] of raisons) {
+    faux.forceReponse("getFile", status, { ok: false, error_code: status, description });
+    const r = await exporte(colis.id, modele);
+    assert.equal(r.status, 502);
+    assert.match(JSON.parse(r.octets).error, attendu);
+  }
+  assert.equal((await exporte(colis.id, modele)).status, 200, "et l'export suivant passe");
+});
+
 test("export d'une page tournee : les ajouts tombent la ou on les a poses a l'ecran", async () => {
   const page = { taille: [288, 432], rotation: 90, codes: [{ texte: "PAGE-TOURNEE", format: "QRCode", x: 30, y: 40, largeur: 90, hauteur: 90 }] };
   const { colis } = colisAvecFichier(await etiquettePdf([page]));

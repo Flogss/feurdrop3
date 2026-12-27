@@ -157,7 +157,7 @@ function afficheExpediteurs() {
               : ""
           }
           <div class="mini-stepper">
-            <button class="step" data-quick-remove="${escapeAttr(r.sender_name)}" type="button" aria-label="Retirer un colis à ${escapeAttr(r.sender_name)}">${ico("minus")}</button>
+            <button class="step" data-quick-remove="${escapeAttr(r.sender_name)}" type="button" aria-label="Retirer un colis à ${escapeAttr(r.sender_name)}"${r.manual_count === 0 ? ' disabled title="Aucun colis ajouté à la main à retirer"' : ""}>${ico("minus")}</button>
             <button class="step" data-quick-add="${escapeAttr(r.sender_name)}" type="button" aria-label="Ajouter un colis à ${escapeAttr(r.sender_name)}">${ico("plus")}</button>
           </div>
         </div>
@@ -205,14 +205,8 @@ function afficheExpediteurs() {
     afficheExpediteurs();
     scroll.scrollTop = 0;
   });
-  // les bords de la zone de defilement s'estompent quand il reste a voir
-  const bords = () => {
-    scroll.classList.toggle("a-haut", scroll.scrollTop > 4);
-    scroll.classList.toggle("a-bas", scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 4);
-  };
-  scroll.addEventListener("scroll", bords, { passive: true });
-  new ResizeObserver(bords).observe(scroll);
-  new MutationObserver(bords).observe($("sender-rows"), { childList: true });
+  bordsEstompes(scroll, $("sender-rows"));
+  bordsEstompes($("poids-rows"));
   // « / » : chercher un expediteur (hors d'un champ)
   addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.metaKey || e.ctrlKey || currentView !== "dashboard") return;
@@ -493,6 +487,9 @@ function renderTourSummary(last) {
   if (box.dataset.signature !== signature) {
     box.dataset.signature = signature;
     $("tour-rate").innerHTML = rateHtml(last.value, seconds, smic);
+    // moins d'une minute : un appui de trop, pas une tournee (« 0,00 €/h » ou
+    // « 1 800× le SMIC » n'ont aucun sens)
+    $("tour-rate").hidden = seconds < 60;
   }
 
   // deuxieme sortie du jour : on montre aussi le cumul, tournees additionnees
@@ -639,20 +636,11 @@ async function choisirSpeciaux(bouton) {
   choixSpeciaux.selection = new Set(liste.length === 1 ? [liste[0].carrier] : []);
   $("speciaux-sheet-title").textContent = `Quels ${groupe.des} dropper ?`;
   rendChoixSpeciaux();
-  const couche = $("speciaux-sheet");
-  couche.classList.remove("closing");
-  couche.hidden = false;
-  haptique();
+  ouvreFeuille($("speciaux-sheet"));
 }
 
 function fermeChoixSpeciaux() {
-  const couche = $("speciaux-sheet");
-  if (couche.hidden) return;
-  couche.classList.add("closing");
-  setTimeout(() => {
-    couche.hidden = true;
-    couche.classList.remove("closing");
-  }, prefersReducedMotion ? 0 : 260);
+  fermeFeuille($("speciaux-sheet"));
 }
 
 function rendChoixSpeciaux() {
@@ -690,9 +678,6 @@ $("speciaux-tout").addEventListener("click", () => {
 });
 $("speciaux-sheet").addEventListener("click", (e) => {
   if (e.target.closest("[data-speciaux-fermer]")) fermeChoixSpeciaux();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") fermeChoixSpeciaux();
 });
 $("speciaux-dropper").addEventListener("click", (e) => {
   const carriers = [...choixSpeciaux.selection];
@@ -737,21 +722,11 @@ async function choisirTournee(bouton) {
   choixTournee.selection = new Set(choix.groupes.flatMap((g) => g.transporteurs.map((t) => t.cle)));
   choixTournee.bouton = bouton;
   rendChoixTournee({ premier: true });
-  const couche = $("tour-sheet");
-  couche.classList.remove("closing");
-  couche.hidden = false;
-  haptique();
-  requestAnimationFrame(() => $("tour-partir").focus({ preventScroll: true }));
+  ouvreFeuille($("tour-sheet"), $("tour-partir"));
 }
 
 function fermeChoixTournee() {
-  const couche = $("tour-sheet");
-  if (couche.hidden) return;
-  couche.classList.add("closing");
-  setTimeout(() => {
-    couche.hidden = true;
-    couche.classList.remove("closing");
-  }, prefersReducedMotion ? 0 : 260);
+  fermeFeuille($("tour-sheet"));
 }
 
 // Les groupes et leurs puces, au depart en tournee comme pour choisir quoi
@@ -828,9 +803,6 @@ $("tour-tout").addEventListener("click", () => {
 
 $("tour-sheet").addEventListener("click", (e) => {
   if (e.target.closest("[data-tour-fermer]")) fermeChoixTournee();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") fermeChoixTournee();
 });
 
 $("tour-partir").addEventListener("click", async () => {
@@ -1055,6 +1027,7 @@ function focusDonut(wrap, i) {
   }
 }
 
+if (avecSouris) $("donut-hint").textContent = "Survole une part";
 for (const id of ["donut-sender", "suivi-donut"]) {
   const wrap = $(id);
   wrap.addEventListener("click", (e) => {

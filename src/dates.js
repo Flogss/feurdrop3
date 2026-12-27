@@ -77,6 +77,13 @@ function jourDeLaSemaine(jour) {
   return versDate(jour).getUTCDay();
 }
 
+/** Combien de dimanches d'un jour a l'autre, bornes comprises. */
+function dimanchesEntre(debut, fin) {
+  // rang du jour depuis le jeudi 1er janvier 1970 : le 4 est un dimanche
+  const rang = (jour) => Math.floor(versDate(jour).getTime() / 86400000);
+  return Math.max(0, Math.floor((rang(fin) + 4) / 7) - Math.floor((rang(debut) + 3) / 7));
+}
+
 /** Le lundi de la semaine d'un jour ("AAAA-MM-JJ"). */
 function lundiDe(jour) {
   const dow = jourDeLaSemaine(jour);
@@ -95,6 +102,7 @@ module.exports = {
   heureParis,
   ajouteJours,
   jourDeLaSemaine,
+  dimanchesEntre,
   lundiDe,
   enregistreFonctionsSql,
 };

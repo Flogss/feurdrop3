@@ -4,6 +4,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
+const { Linter } = require("eslint");
 const { environnementDeTest, demarreApp } = require("./aide");
 
 environnementDeTest();
@@ -12,12 +13,29 @@ let app;
 before(async () => (app = await demarreApp()));
 after(() => app.ferme());
 
-test("/app.js et /styles.css : les morceaux bout a bout, dans l'ordre, revalides par ETag", async () => {
+// Ce que le navigateur retient d'un script : chaque mot, sans les commentaires
+// (aux espaces insecables de la ponctuation pres).
+function mots(script) {
+  const lecteur = new Linter();
+  const erreurs = lecteur.verify(script, { languageOptions: { sourceType: "script", ecmaVersion: "latest" } });
+  assert.deepEqual(erreurs.filter((x) => x.fatal), []);
+  return lecteur.getSourceCode().ast.tokens.map((t) => t.value.replace(/\u00a0/g, " "));
+}
+// ... et d'une feuille de style : tout, sauf les commentaires et les retours a la ligne.
+const regles = (css) => css.replace(/\/\*[^]*?\*\//g, "").replace(/\s+/g, " ").trim();
+
+test("/app.js et /styles.css : les morceaux bout a bout, dans l'ordre, sans les commentaires, revalides par ETag", async () => {
   for (const [nom, def] of Object.entries(PAQUETS)) {
     const attendu = def.morceaux.map((m) => fs.readFileSync(path.join(__dirname, "..", "public", m), "utf8")).join("");
     const r = await app.appel(`/${nom}`);
     assert.equal(r.status, 200);
-    assert.equal(r.texte, attendu);
+    if (nom.endsWith(".js")) {
+      assert.deepEqual(mots(r.texte), mots(attendu), nom);
+      assert.doesNotMatch(r.texte, /^\s*\/\//m);
+    } else {
+      assert.equal(regles(r.texte), regles(attendu));
+      assert.ok(!r.texte.includes("/*"), nom);
+    }
     assert.match(r.entetes.get("content-type"), nom.endsWith(".js") ? /javascript/ : /text\/css/);
     const encore = await app.appel(`/${nom}`, { entetes: { "If-None-Match": r.entetes.get("etag") } });
     assert.equal(encore.status, 304);
@@ -33,6 +51,14 @@ test("/app.js et /styles.css : les morceaux bout a bout, dans l'ordre, revalides
       .map((f) => path.relative(path.join(__dirname, "..", "public"), path.join(f.parentPath, f.name)).split(path.sep).join("/"));
     assert.deepEqual(presents.sort(), inscrits.sort());
   }
+});
+
+test("la ponctuation ne part jamais seule a la ligne : espace insecable devant « : ? ! € » et apres « « »", async () => {
+  const { texte } = await app.appel("/app.js");
+  assert.ok(/\p{L}\u00a0\?["`<]/u.test(texte), "« ... ? » reste d'un bloc");
+  assert.ok(!/[\p{L}\d] [?!:]["`<]/u.test(texte), "plus d'espace ordinaire devant un signe en fin de texte");
+  assert.ok(!/\} €/.test(texte), "plus d'espace ordinaire devant l'euro");
+  assert.ok(!/« /.test(texte), "ni a l'interieur des guillemets");
 });
 
 test("les scripts assembles se lisent d'un bloc (pas d'erreur de syntaxe a la jointure)", async () => {

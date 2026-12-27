@@ -181,10 +181,10 @@
             <span class="hero-value" id="stat-pending" data-skeleton>0</span>
             <span class="hero-unit" id="stat-pending-unit">colis</span>
           </div>
-          <div class="hero-sub" id="stat-pending-value">≈ 0,00 €</div>
+          <div class="hero-sub" id="stat-pending-value">≈ 0,00&nbsp;€</div>
 
           <div class="hero-chips">
-            <span class="chip chip-bj" id="chip-bj"><b id="stat-bj">0</b> BJ · <span id="stat-bj-value">0,00 €</span></span>
+            <span class="chip chip-bj" id="chip-bj"><b id="stat-bj">0</b> BJ · <span id="stat-bj-value">0,00&nbsp;€</span></span>
             <span class="chip chip-lit" id="chip-lit" hidden><b id="stat-lit">0</b> LIT</span>
           </div>
 
@@ -221,12 +221,12 @@
         <div class="metrics">
           <button class="card metric metric-money" data-goto="stats" type="button">
             <span class="eyebrow">Aujourd'hui</span>
-            <span class="metric-value" id="stat-today" data-skeleton>0,00 €</span>
+            <span class="metric-value" id="stat-today" data-skeleton>0,00&nbsp;€</span>
             <span class="metric-sub" id="stat-today-count">0 colis dropés</span>
           </button>
           <button class="card metric" data-goto="stats" type="button">
             <span class="eyebrow">Gagné au total</span>
-            <span class="metric-value" id="stat-earned" data-skeleton>0,00 €</span>
+            <span class="metric-value" id="stat-earned" data-skeleton>0,00&nbsp;€</span>
             <span class="metric-sub" id="stat-earned-count">0 colis dropés</span>
           </button>
         </div>
@@ -242,7 +242,7 @@
             </div>
             <div class="poids-total">
               <span class="eyebrow">À recevoir</span>
-              <span class="poids-value" id="poids-a-recevoir" data-skeleton>0,00 €</span>
+              <span class="poids-value" id="poids-a-recevoir" data-skeleton>0,00&nbsp;€</span>
             </div>
           </div>
           <div id="poids-rows" class="list poids-rows"></div>
@@ -295,7 +295,7 @@
             <span class="tool-icon tool-icon-gold"><svg class="icon"><use href="#i-map"/></svg></span>
             <span class="tool-text">
               <span class="tool-title">Créer un itinéraire</span>
-              <span class="tool-sub">Boîtes jaunes · tournée la plus rapide</span>
+              <span class="tool-sub">Boîtes jaunes, au plus rapide</span>
             </span>
             <svg class="icon tool-chev"><use href="#i-chevron-right"/></svg>
           </button>
@@ -304,7 +304,7 @@
             <span class="tool-icon tool-icon-violet"><svg class="icon"><use href="#i-barcode"/></svg></span>
             <span class="tool-text">
               <span class="tool-title">Bordereaux</span>
-              <span class="tool-sub">Étude des codes · recherche d'un numéro</span>
+              <span class="tool-sub">Codes et recherche d'un numéro</span>
             </span>
             <svg class="icon tool-chev"><use href="#i-external"/></svg>
           </a>
@@ -432,21 +432,21 @@
           <div class="chart-scroll" id="chart-month"><div class="chart-track"></div></div>
         </article>
 
-        <article class="card">
+        <article class="card chart-card">
           <header class="card-head">
-            <h2>Gains par expéditeur</h2>
-            <span class="card-meta" id="donut-hint">Touche une part</span>
+            <h2>Revenus par mois</h2>
+            <span class="card-meta" id="mois-range">—</span>
           </header>
-          <div class="donut-wrap" id="donut-sender"></div>
+          <div class="chart-scroll" id="chart-mois"><div class="chart-track"></div></div>
         </article>
       </div>
 
-      <article class="card chart-card">
+      <article class="card">
         <header class="card-head">
-          <h2>Revenus par mois</h2>
-          <span class="card-meta" id="mois-range">—</span>
+          <h2>Gains par expéditeur</h2>
+          <span class="card-meta" id="donut-hint">Touche une part</span>
         </header>
-        <div class="chart-scroll" id="chart-mois"><div class="chart-track"></div></div>
+        <div class="donut-wrap" id="donut-sender"></div>
       </article>
     </section>
 
@@ -471,9 +471,9 @@
                 <div class="setting-sub" id="securite-etat">—</div>
               </div>
             </div>
-            <div class="setting-extra">
+            <div class="setting-extra setting-boutons">
               <button class="btn btn-sm btn-secondary" id="deconnexion" type="button">Se déconnecter</button>
-              <button class="btn btn-sm btn-ghost" id="deconnexion-partout" type="button">Déconnecter tous les appareils</button>
+              <button class="btn btn-sm btn-secondary" id="deconnexion-partout" type="button">Déconnecter tous les appareils</button>
             </div>
           </article>
 
@@ -507,7 +507,7 @@
                 <span class="switch-knob"></span>
               </button>
             </div>
-            <p class="hint">Cha-ching dès qu'un colis arrive, tant que le site est ouvert (après un premier appui sur la page). Site fermé, la notification garde le son de l'appareil : Apple ne laisse pas un site le changer.</p>
+            <p class="hint">Cha-ching dès qu'un colis arrive, tant que le site est ouvert (après un premier appui sur la page). Site fermé, la notification garde le son de l'appareil&nbsp;: Apple ne laisse pas un site le changer.</p>
             <div class="setting-extra">
               <button class="btn btn-sm btn-secondary" id="son-test" type="button">
                 <svg class="icon"><use href="#i-volume"/></svg><span>Écouter</span>
@@ -534,7 +534,7 @@
 
           <article class="card">
             <header class="card-head">
-              <h2>Ce qu'on nous doit</h2>
+              <h2>Ce qu'on te doit</h2>
               <span class="card-meta" id="debts-total"></span>
             </header>
             <div id="debts-rows" class="list"></div>
@@ -567,7 +567,7 @@
               <h2>Espaces expéditeurs</h2>
               <span class="card-meta" id="portail-total"></span>
             </header>
-            <p class="hint portail-hint">Un lien privé par expéditeur : il y voit uniquement ses colis, où ils en sont, et le bouton pour les suivre. Jamais le dashboard. Régénérer un lien coupe l'ancien.</p>
+            <p class="hint portail-hint">Un lien privé par expéditeur&nbsp;: il y voit uniquement ses colis, où ils en sont, et le bouton pour les suivre. Jamais le dashboard. Régénérer un lien coupe l'ancien.</p>
             <div id="portail-rows" class="list"></div>
           </article>
 
@@ -576,11 +576,12 @@
               <h2>Accès au bot</h2>
               <span class="card-meta" id="acces-bot-total"></span>
             </header>
-            <p class="hint portail-hint">Pour qu'une personne puisse envoyer ses PDF au bot : elle lui écrit d'abord un message sur Telegram, puis elle apparaît ici. Appuie sur « Autoriser ». Les membres du groupe de travail ont déjà accès.</p>
+            <p class="hint portail-hint">Pour qu'une personne puisse envoyer ses PDF au bot&nbsp;: elle lui écrit d'abord un message sur Telegram, puis elle apparaît ici. Appuie sur «&nbsp;Autoriser&nbsp;». Les membres du groupe de travail ont déjà accès.</p>
             <div id="acces-bot-demandes" class="list"></div>
             <div id="acces-bot-rows" class="list"></div>
             <form id="acces-bot-form" class="add-form">
-              <input class="field" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,14}" title="L'identifiant Telegram, pas le numéro de téléphone" id="acces-bot-id" placeholder="Ou son identifiant Telegram (pas son téléphone)" required />
+              <input class="field" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,14}" title="L'identifiant Telegram, pas le numéro de téléphone" id="acces-bot-id" placeholder="Ou son identifiant Telegram" aria-describedby="acces-bot-aide" required />
+              <p class="champ-aide" id="acces-bot-aide">Une suite de chiffres, pas son numéro de téléphone.</p>
               <button type="submit" class="btn btn-secondary">
                 <svg class="icon"><use href="#i-plus"/></svg><span>Autoriser cet identifiant</span>
               </button>
@@ -609,11 +610,11 @@
             </header>
             <div id="settings-rows" class="list"></div>
             <form id="add-sender-form" class="add-form">
-              <input class="field add-name" type="text" id="new-sender-name" placeholder="Nom exact de l'expéditeur" required />
+              <input class="field add-name" type="text" id="new-sender-name" aria-label="Nom exact de l'expéditeur" placeholder="Nom exact de l'expéditeur" required />
               <div class="add-prices">
-                <input class="field" type="number" inputmode="decimal" id="new-sender-price" placeholder="Normal €" step="0.5" min="0" required />
-                <input class="field" type="number" inputmode="decimal" id="new-sender-lit-price" placeholder="LIT €" step="0.5" min="0" required />
-                <input class="field" type="number" inputmode="decimal" id="new-sender-bj-price" placeholder="BJ €" step="0.5" min="0" required />
+                <input class="field" type="number" inputmode="decimal" id="new-sender-price" aria-label="Prix d'un colis normal, en euros" placeholder="Normal €" step="0.5" min="0" required />
+                <input class="field" type="number" inputmode="decimal" id="new-sender-lit-price" aria-label="Prix d'un colis LIT, en euros" placeholder="LIT €" step="0.5" min="0" required />
+                <input class="field" type="number" inputmode="decimal" id="new-sender-bj-price" aria-label="Prix d'un colis BJ, en euros" placeholder="BJ €" step="0.5" min="0" required />
               </div>
               <button type="submit" class="btn btn-primary">
                 <svg class="icon"><use href="#i-plus"/></svg><span>Ajouter l'expéditeur</span>
@@ -623,10 +624,10 @@
 
           <article class="card">
             <header class="card-head">
-              <h2>Regrouper en « Autre »</h2>
+              <h2>Regrouper en «&nbsp;Autre&nbsp;»</h2>
             </header>
             <div id="merge-rows" class="list"></div>
-            <button class="btn btn-secondary btn-block" id="merge-to-other-btn" type="button" disabled>Fusionner la sélection en « Autre »</button>
+            <button class="btn btn-secondary btn-block" id="merge-to-other-btn" type="button" disabled>Fusionner la sélection en «&nbsp;Autre&nbsp;»</button>
           </article>
         </div>
       </div>
@@ -683,7 +684,7 @@
             <div class="suivi-counter">
               <span class="suivi-counter-value" id="suivi-counter">0</span>
               <span class="suivi-counter-total" id="suivi-counter-total">/ 0</span>
-              <span class="suivi-pct" id="suivi-pct">0 %</span>
+              <span class="suivi-pct" id="suivi-pct">0&nbsp;%</span>
             </div>
 
             <div class="suivi-gauge">
@@ -711,7 +712,7 @@
                   <span class="suivi-drop-sub" id="suivi-drop-sub">ou choisis-le dans tes fichiers</span>
                 </span>
               </label>
-              <textarea class="field" id="suivi-add-text" rows="3" placeholder="…ou colle des numéros de suivi ici"></textarea>
+              <textarea class="field" id="suivi-add-text" rows="3" aria-label="Numéros de suivi" placeholder="…ou colle des numéros de suivi ici"></textarea>
               <div class="suivi-suite">
                 <input class="field field-sm" id="suivi-depart" placeholder="…ou un premier numéro (8R…)" autocomplete="off" spellcheck="false" aria-label="Premier numéro" />
                 <input class="field field-sm" id="suivi-nombre" type="number" min="1" max="300000" placeholder="suivants" aria-label="Nombre de numéros suivants" />
@@ -769,10 +770,10 @@
           </label>
           <datalist id="suivi-jours-choix"><option value="7"></option><option value="10"></option><option value="15"></option><option value="30"></option></datalist>
           <select class="field field-sm" id="suivi-tri" aria-label="Trier par">
-            <option value="recent">Actualisation : récente d'abord</option>
-            <option value="ancien">Actualisation : ancienne d'abord</option>
-            <option value="depot_recent">Dépôt (2e actu.) : récent d'abord</option>
-            <option value="depot_ancien">Dépôt (2e actu.) : ancien d'abord</option>
+            <option value="recent">Actualisation&nbsp;: récente d'abord</option>
+            <option value="ancien">Actualisation&nbsp;: ancienne d'abord</option>
+            <option value="depot_recent">Dépôt (2e actu.)&nbsp;: récent d'abord</option>
+            <option value="depot_ancien">Dépôt (2e actu.)&nbsp;: ancien d'abord</option>
           </select>
         </form>
         <p class="suivi-note" id="suivi-note" hidden></p>
@@ -867,20 +868,20 @@
             </section>
 
             <section class="iti-champ">
-              <span class="iti-label">Nombre de boîtes</span>
-              <div class="iti-nombre">
-                <div class="iti-puces" id="iti-nombres" role="radiogroup" aria-label="Nombre de boîtes">
-                  <button type="button" role="radio" class="iti-puce" data-nombre="3" aria-checked="false">3</button>
-                  <button type="button" role="radio" class="iti-puce" data-nombre="5" aria-checked="false">5</button>
-                  <button type="button" role="radio" class="iti-puce is-on" data-nombre="8" aria-checked="true">8</button>
-                  <button type="button" role="radio" class="iti-puce" data-nombre="10" aria-checked="false">10</button>
-                  <button type="button" role="radio" class="iti-puce" data-nombre="15" aria-checked="false">15</button>
-                </div>
+              <div class="iti-champ-tete">
+                <span class="iti-label">Nombre de boîtes</span>
                 <div class="stepper iti-stepper">
                   <button class="step" data-iti-pas="-1" type="button" aria-label="Une boîte de moins"><svg class="icon"><use href="#i-minus"/></svg></button>
                   <output class="iti-nombre-valeur" id="iti-nombre" aria-live="polite">8</output>
                   <button class="step" data-iti-pas="1" type="button" aria-label="Une boîte de plus"><svg class="icon"><use href="#i-plus"/></svg></button>
                 </div>
+              </div>
+              <div class="iti-puces" id="iti-nombres" role="radiogroup" aria-label="Nombre de boîtes">
+                <button type="button" role="radio" class="iti-puce" data-nombre="3" aria-checked="false">3</button>
+                <button type="button" role="radio" class="iti-puce" data-nombre="5" aria-checked="false">5</button>
+                <button type="button" role="radio" class="iti-puce is-on" data-nombre="8" aria-checked="true">8</button>
+                <button type="button" role="radio" class="iti-puce" data-nombre="10" aria-checked="false">10</button>
+                <button type="button" role="radio" class="iti-puce" data-nombre="15" aria-checked="false">15</button>
               </div>
             </section>
 
@@ -918,7 +919,7 @@
           <div class="iti-carte" id="iti-carte" aria-label="Carte de l'itinéraire"></div>
           <div class="iti-carte-vide" id="iti-carte-vide">
             <span class="iti-carte-icone"><svg class="icon"><use href="#i-map"/></svg></span>
-            <span>Choisis ton départ, la zone et le nombre de boîtes : la tournée s'affiche ici.</span>
+            <span>Choisis ton départ, la zone et le nombre de boîtes&nbsp;: la tournée s'affiche ici.</span>
           </div>
         </article>
       </div>
@@ -1004,7 +1005,7 @@
 
       <article class="card depots-synchro">
         <div class="depots-synchro-texte">
-          <span class="depots-synchro-titre"><span class="live-dot" id="depots-synchro-point"></span><span id="depots-synchro">Dernier passage : —</span></span>
+          <span class="depots-synchro-titre"><span class="live-dot" id="depots-synchro-point"></span><span id="depots-synchro">Dernier passage&nbsp;: —</span></span>
           <span class="depots-synchro-detail" id="depots-synchro-detail"></span>
         </div>
         <div class="depots-synchro-boutons">
@@ -1070,7 +1071,7 @@
   <div class="sheet tour-sheet" role="dialog" aria-modal="true" aria-labelledby="tour-sheet-title">
     <span class="sheet-grip" aria-hidden="true"></span>
     <div class="tour-sheet-head">
-      <h2 class="sheet-title" id="tour-sheet-title">Qu'est-ce que tu postes ?</h2>
+      <h2 class="sheet-title" id="tour-sheet-title">Qu'est-ce que tu postes&nbsp;?</h2>
       <button class="btn btn-sm btn-ghost" id="tour-tout" type="button">Aucun</button>
     </div>
     <div class="tour-groupes" id="tour-groupes"></div>
@@ -1090,13 +1091,13 @@
   <div class="sheet tour-sheet" role="dialog" aria-modal="true" aria-labelledby="imp-choix-titre">
     <span class="sheet-grip" aria-hidden="true"></span>
     <div class="tour-sheet-head">
-      <h2 class="sheet-title" id="imp-choix-titre">Quoi imprimer ?</h2>
+      <h2 class="sheet-title" id="imp-choix-titre">Quoi imprimer&nbsp;?</h2>
       <button class="btn btn-sm btn-ghost" id="imp-choix-tout" type="button">Aucun</button>
     </div>
     <div class="tour-groupes">
       <div class="imp-choix-puces" id="imp-choix-puces"></div>
       <section class="tour-groupe" id="imp-choix-quantites-bloc">
-        <span class="tour-groupe-nom">Combien ?</span>
+        <span class="tour-groupe-nom">Combien&nbsp;?</span>
         <div class="imp-qtes" id="imp-choix-quantites"></div>
       </section>
     </div>
@@ -1139,7 +1140,6 @@
   </div>
 </div>
 
-<!-- Controle des depots : la chronologie d'un colis -->
 <!-- Dropper des speciaux ou des poids : on choisit leurs transporteurs
      (« Dropper » sur La Poste n'emporte ni ses speciaux ni ses poids) -->
 <div class="sheet-layer" id="speciaux-sheet" hidden>
@@ -1147,7 +1147,7 @@
   <div class="sheet tour-sheet" role="dialog" aria-modal="true" aria-labelledby="speciaux-sheet-title">
     <span class="sheet-grip" aria-hidden="true"></span>
     <div class="tour-sheet-head">
-      <h2 class="sheet-title" id="speciaux-sheet-title">Quels spéciaux dropper ?</h2>
+      <h2 class="sheet-title" id="speciaux-sheet-title">Quels spéciaux dropper&nbsp;?</h2>
       <button class="btn btn-sm btn-ghost" id="speciaux-tout" type="button">Tout</button>
     </div>
     <div class="tour-groupes"><section class="tour-groupe"><div class="tour-choix" id="speciaux-choix"></div></section></div>
@@ -1161,6 +1161,7 @@
   </div>
 </div>
 
+<!-- Controle des depots : la chronologie d'un colis -->
 <div class="sheet-layer" id="depot-sheet" hidden>
   <div class="sheet-backdrop" data-depot-fermer></div>
   <div class="sheet depot-sheet" role="dialog" aria-modal="true" aria-labelledby="depot-sheet-titre">
@@ -1176,7 +1177,7 @@
         <svg class="icon"><use href="#i-package"/></svg><span>Redrop</span>
       </button>
       <button class="btn btn-primary btn-lg" id="depot-verifier-un" type="button">
-        <svg class="icon"><use href="#i-refresh"/></svg><span>Vérifier maintenant</span>
+        <svg class="icon"><use href="#i-refresh"/></svg><span>Vérifier</span>
       </button>
       <button class="btn btn-secondary btn-lg" id="depot-suivant" type="button" hidden>
         <svg class="icon"><use href="#i-arrow-right"/></svg><span>Passer</span>

@@ -179,29 +179,30 @@
 .stats-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
 .stats-top .metric-week { grid-column: 1 / -1; }
 .stats-top .metric-sub { white-space: normal; line-height: 1.35; }
+/* « Lundi 16 novembre » et « 112 colis » : l'un sous l'autre dans une carte
+   etroite, sur la meme ligne quand il y a la place */
+@media (max-width: 959px) { .metric-sep { display: block; height: 0; overflow: hidden; } }
 .metric-sub .up { color: rgb(var(--violet-300)); font-weight: 650; }
 .metric-sub .down { color: var(--warn); font-weight: 650; }
 .stats-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 
 /* piste de defilement horizontal libre (glisser a la main, momentum natif) */
 .chart-scroll {
-  width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   cursor: grab;
   scrollbar-width: none;
-  margin: 0 -6px;
-  padding: 0 6px;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
-  /* peu de points : le graphique se centre au lieu de rester colle a gauche */
-  text-align: center;
+  /* d'un bord a l'autre de la carte (sa marge interieure), ou les lignes de
+     fond s'estompent */
+  margin: 0 -18px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
 }
 .chart-scroll::-webkit-scrollbar { display: none; }
 .chart-scroll:active { cursor: grabbing; }
-.chart-track { display: inline-block; }
+.chart-track { width: max-content; min-width: 100%; }
 .chart-track svg { display: block; height: auto; overflow: visible; }
 
 .chart-line { stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; }
@@ -221,10 +222,14 @@
 .chart-bar-cap { opacity: 0; }
 .chart-grid-line { stroke: rgb(255 255 255 / 0.06); stroke-width: 1; stroke-dasharray: 3 5; }
 .chart-axis-label { fill: var(--text-3); font: 500 12px var(--font-sans); }
-.chart-value-label { fill: var(--text-2); font: 600 12.5px var(--font-sans); font-variant-numeric: tabular-nums; }
+/* un contour de la couleur de la carte : le montant reste lisible la ou la
+   courbe, raide, passe derriere lui */
+.chart-value-label { fill: var(--text-2); font: 600 12.5px var(--font-sans); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: rgb(18 16 23 / 0.8); stroke-width: 4px; stroke-linejoin: round; }
 .chart-value-label.is-best { fill: rgb(var(--violet-200)); font-weight: 700; }
 .chart-value-label.is-zero { fill: var(--text-3); font-weight: 500; }
 .chart-empty { padding: 34px 0; text-align: center; color: var(--text-3); font-size: 14px; }
+/* rien a montrer : pas d'invitation a toucher une part */
+.card-head:has(+ .donut-wrap .chart-empty) .card-meta { display: none; }
 
 /* --- Anneau ------------------------------------------------------------------ */
 
@@ -242,7 +247,7 @@
 .donut-layout.has-focus :is(.donut-seg, .donut-lueur).is-focus { opacity: 1; }
 .donut-layout.has-focus .donut-seg.is-focus { stroke-width: 28; }
 .donut-total-value { fill: var(--text); font: 720 22px var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.donut-total-label { fill: var(--text-3); font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.donut-total-label { fill: var(--text-3); font: 600 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .donut-legend { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; }
 .donut-legend-item {
   display: flex;
@@ -305,6 +310,8 @@
 .setting-sub { margin-top: 2px; font-size: 13px; color: var(--text-3); transition: color var(--t-3); }
 .setting-sub.is-on { color: rgb(var(--violet-300)); }
 .setting-extra { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.setting-boutons { display: flex; flex-wrap: wrap; gap: 8px; }
+.setting-boutons .btn { flex: 1 1 auto; }
 
 .price-legend { display: inline-flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-3); }
 .price-legend .dot { margin-right: -4px; }
@@ -319,7 +326,10 @@
    dessous, alignees a droite */
 .portail-hint { margin: -2px 0 10px; }
 .portail-row { flex-wrap: wrap; row-gap: 8px; }
-.portail-row .lrow-main { min-width: 140px; }
+/* « Creer le lien » tient a cote du nom ; les quatre boutons d'un lien actif
+   passent dessous au telephone */
+.portail-row .lrow-main { min-width: 116px; }
+.portail-row .lrow-sub { white-space: normal; }
 .portail-row.is-actif .lrow-sub { color: rgb(var(--teal-rgb)); }
 .portail-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .portail-actions .btn-icon { color: var(--text-3); }
@@ -334,7 +344,7 @@
   .sender-price-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .price-field { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.price-tag { display: inline-flex; align-items: center; gap: 6px; font: 600 10.5px/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.price-tag { display: inline-flex; align-items: center; gap: 6px; font: 600 11px/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
 .price-field .field { height: 42px; padding: 0 30px 0 12px; font-variant-numeric: tabular-nums; }
 .price-field::after {
   content: "€";
@@ -347,6 +357,7 @@
 }
 
 .add-form { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.champ-aide { margin: -4px 2px 2px; font-size: 12.5px; line-height: 1.4; color: var(--text-3); }
 .add-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 
 .merge-pair-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -394,7 +405,6 @@
 
 .passe-pas-destinataires { display: flex; flex-direction: column; gap: 6px; }
 .passe-pas-case { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-.passe-pas-case input { width: 18px; height: 18px; accent-color: rgb(var(--teal-rgb)); }
 .locker-onglets { margin: 0 0 14px; align-self: flex-start; }
 .locker-onglets .seg { justify-content: center; }
 .special-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -537,7 +547,7 @@ body.locker-ouvert { overflow: hidden; }
 .locker-info { margin-bottom: 10px; text-align: center; }
 .locker-file { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .locker-sub { margin-top: 2px; font-size: 13px; color: #5b5868; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.locker-actions { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; }
+.locker-actions { display: grid; grid-template-columns: 64px minmax(0, 420px) 64px; justify-content: center; gap: 10px; }
 .locker-btn {
   position: relative;
   display: grid;
@@ -570,9 +580,9 @@ body.locker-ouvert { overflow: hidden; }
 .ms-out_for_delivery { --c: var(--warn-rgb); }
 .ms-in_transit { --c: var(--info-rgb); }
 .ms-info_received { --c: var(--teal-rgb); }
-.ms-pending { --c: 140 136 156; }
+.ms-pending { --c: 158 153 176; }
 .ms-final_other { --c: 255 95 162; }
-.ms-expired { --c: 120 116 134; }
+.ms-expired { --c: 146 141 163; }
 .ms-not_found { --c: var(--danger-rgb); }
 .ms-dot {
   width: 10px;
@@ -594,7 +604,7 @@ body.locker-ouvert { overflow: hidden; }
   font-variant-numeric: tabular-nums;
 }
 .lrow.ms { padding-left: 14px; }
-#suivi-labels .lrow-title { white-space: normal; line-height: 1.4; font-size: 14px; }
+#suivi-labels .lrow-title { display: block; line-height: 1.4; font-size: 14px; }
 #suivi-labels .lrow { align-items: flex-start; }
 #suivi-labels .ms-dot { margin-top: 5px; }
 #suivi-labels .lrow-actions { margin-top: 1px; }
@@ -609,6 +619,7 @@ body.locker-ouvert { overflow: hidden; }
 /* le compteur : gros, tabulaire pour que les chiffres ne dansent pas */
 .suivi-counter { display: flex; align-items: baseline; gap: 8px; margin: 18px 0 12px; }
 .suivi-counter-value {
+  padding-right: 0.06em;
   font: 740 50px/1 var(--font-display);
   letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
@@ -705,8 +716,15 @@ body.locker-ouvert { overflow: hidden; }
 /* --- Depot de fichier -------------------------------------------------------- */
 
 .suivi-add { display: flex; flex-direction: column; gap: 10px; }
+.suivi-add .field { resize: none; }
 .suivi-suite { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; }
-.suivi-relance { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 2px 0 0 -10px; }
+/* les deux relances sous le nom du statut, sur leur propre ligne : le point,
+   le nom et le compte restent alignes au-dessus */
+#suivi-summary .lrow { flex-wrap: wrap; row-gap: 8px; }
+.suivi-relance { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-left: 22px; }
+.suivi-relance .btn { --h: 32px; border-radius: var(--r-pill); border-color: var(--line); background: rgb(255 255 255 / 0.03); }
+.suivi-relance .btn .icon { width: 14px; height: 14px; }
+.suivi-relance b { font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .suivi-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
 .suivi-filtres label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .suivi-filtres input { width: 76px; }
@@ -750,6 +768,12 @@ body.locker-ouvert { overflow: hidden; }
 
 .detail-label { font-size: 15px; line-height: 1.5; color: var(--text); }
 .actions-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 6px; }
+@media (min-width: 720px) { .actions-row { grid-template-columns: repeat(2, minmax(180px, max-content)); } }
+/* une date ne se coupe pas en deux ; le point entre les deux est dans la marge
+   de la seconde : si elle passe a la ligne, il tombe hors du cadre */
+.suivi-row-dates { display: flex; flex-wrap: wrap; margin-left: -14px; clip-path: inset(0 0 0 14px); }
+.suivi-row-dates > span { position: relative; margin-left: 14px; white-space: nowrap; }
+.suivi-row-dates > span::before { content: "·"; position: absolute; left: -9px; }
 .suivi-row-num { font: 600 14px var(--font-mono); letter-spacing: 0.01em; }
 #suivi-more { margin-top: 12px; }
 

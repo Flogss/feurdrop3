@@ -7,7 +7,7 @@
 const $ = (id) => document.getElementById(id);
 const attends = (ms) => new Promise((r) => setTimeout(r, ms));
 const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const entier = (n) => nf0.format(Math.round(Number(n) || 0));
+const entier = (n) => nf0.format(Math.round(Number(n) || 0)).replace(/\u202f/g, "\u00a0");
 const pluriel = (n, mot, motPluriel = `${mot}s`) => `${entier(n)} ${Number(n) > 1 ? motPluriel : mot}`;
 const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ico = (nom, classe = "") => `<svg class="icon${classe ? ` ${classe}` : ""}" aria-hidden="true"><use href="#i-${nom}"/></svg>`;
@@ -88,8 +88,11 @@ function toast(message, type = "success", duree = type === "error" ? 5200 : 3400
   el.className = `toast toast-${type}`;
   el.setAttribute("role", type === "error" ? "alert" : "status");
   el.innerHTML = `<span class="toast-icon">${ico(TOAST_ICONES[type] || "info")}</span><span></span><span class="toast-temps"></span>`;
-  el.children[1].textContent = message;
+  // (un message du serveur : son « : » ou son « ? » ne part pas seul a la ligne)
+  el.children[1].textContent = String(message).replace(/ (?=[:;!?»])/g, "\u00a0");
   el.lastChild.style.animationDuration = `${duree}ms`;
+  // le meme message deja a l'ecran : il est remplace, pas empile
+  for (const t of [...pile.children]) if (t.children[1].textContent === el.children[1].textContent) t.remove();
   pile.appendChild(el);
   while (pile.children.length > 3) pile.firstElementChild.remove();
   const ferme = () => {
@@ -141,6 +144,7 @@ async function agir(bouton, action) {
 }
 
 async function copyText(text, bouton, message = "Copié") {
+  let ok = true;
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -151,9 +155,10 @@ async function copyText(text, bouton, message = "Copié") {
     zone.style.opacity = "0";
     document.body.appendChild(zone);
     zone.select();
-    document.execCommand("copy");
+    ok = document.execCommand("copy");
     zone.remove();
   }
+  if (!ok) return toast("Copie impossible", "error");
   if (bouton) fait(bouton);
   toast(message);
 }
